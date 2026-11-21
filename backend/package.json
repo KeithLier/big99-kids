@@ -1,0 +1,21 @@
+{
+  "name": "kids-study-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --watch src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
+    "migrate": "node --env-file-if-exists=.env scripts/migrate.js",
+    "seed-admin": "node --env-file-if-exists=.env scripts/seed-admin.js",
+    "test": "node --test",
+    "seed-content": "node --env-file-if-exists=.env scripts/seed-content.js"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "mysql2": "^3.15.0"
+  }
+}

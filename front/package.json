@@ -1,0 +1,30 @@
+{
+  "name": "@kids-study/front",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "萌娃智慧成长乐园 - 幼小衔接汉语拼音启蒙、亲子英语乐园、中华古诗词与大九九乘法闯关平台",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint src",
+    "typecheck": "tsc -p tsconfig.check.json"
+  },
+  "dependencies": {
+    "vue": "^3.4.21",
+    "vue-router": "^4.3.0"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.10",
+    "eslint": "^9.39.4",
+    "eslint-plugin-vue": "^10.12.0",
+    "globals": "^16.5.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.3.6"
+  },
+  "engines": {
+    "node": ">=22.12.0"
+  }
+}
