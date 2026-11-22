@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { closeProgress, flushProgress, openProgress, readProgress, writeProgress, progressStatus } from '../src/services/progressStore.js'
+import { closeProgress, completedPinyinLessons, completePinyinLesson, flushProgress, openProgress, readProgress, writeProgress, progressStatus } from '../src/services/progressStore.js'
 
 const skills = 'kids_pinyin_progress_v1'
 const poetry = 'kids_poetry_progress_v1'
@@ -55,4 +55,26 @@ test('unsent changes are recovered only for the same account in this tab', async
   closeProgress()
   openProgress(1, 'session-one-new', { records: {}, revision: 0 })
   assert.deepEqual(readProgress(skills).value, { learnedIds: { a: true } })
+})
+
+test('completing a pinyin lesson preserves completions from another device after a conflict', async t => {
+  prepare(t)
+  const path = 'kids_pinyin_path_v1'
+  const previous = { 'home-sounds': true }
+  let server = { records: { [path]: { ...previous, 'school-writing': true } }, revision: 2 }
+  globalThis.fetch = async (_url, request) => {
+    if (request.method === 'GET') return result(server)
+    const { records, revision } = JSON.parse(request.body)
+    if (revision !== server.revision) return result(null, 409)
+    server = { records, revision: revision + 1 }
+    return result(server)
+  }
+  openProgress(1, 'session-one', { records: { [path]: previous }, revision: 1 })
+  completePinyinLesson('home-rhyme')
+  assert.equal(await flushProgress(), true)
+  const expected = { ...previous, 'school-writing': true, 'home-rhyme': true }
+  assert.deepEqual(server.records[path], expected)
+  assert.deepEqual(completedPinyinLessons.value, expected)
+  closeProgress()
+  assert.deepEqual(completedPinyinLessons.value, {})
 })

@@ -2,6 +2,7 @@ import { ALL_POEMS, POETRY_THEMES, STAGE_CATEGORIES } from '../data/index.js'
 import {
   SHENGMU_LIST, YUNMU_LIST, ZHENGTI_LIST, PINYIN_SPELL_RECIPES, PINYIN_SOUND_MAP
 } from '../data/pinyinData.js'
+import { PINYIN_PATH } from '../data/pinyinPath.js'
 import {
   ALPHABET_LIST, ENGLISH_WORD_CATEGORIES, ENGLISH_WORDS, PARENT_KID_SCENES, ENGLISH_GAMES
 } from '../data/englishData.js'
@@ -13,6 +14,7 @@ const collections = {
     initials: SHENGMU_LIST, finals: YUNMU_LIST, special: ZHENGTI_LIST,
     recipes: PINYIN_SPELL_RECIPES, sounds: PINYIN_SOUND_MAP
   },
+  'pinyin-path': PINYIN_PATH,
   english: {
     alphabet: ALPHABET_LIST, categories: ENGLISH_WORD_CATEGORIES, words: ENGLISH_WORDS,
     scenes: PARENT_KID_SCENES, games: ENGLISH_GAMES
@@ -71,7 +73,8 @@ function matchesSeed(seed, value, path) {
     ))
     if (!validFields) return false
     if (typeof seed.answer !== 'string' || !Array.isArray(seed.options)) return true
-    return value.options.some(option => [option, option?.en, option?.word].includes(value.answer))
+    return value.options.some(option => [option, option?.en, option?.word].includes(value.answer)) &&
+      (path[0] !== 'pinyin-path' || new Set(value.options).size === value.options.length)
   }
   if (seed === null || isLocked(path)) return value === seed
   return typeof value === typeof seed && (typeof value !== 'number' || Number.isFinite(value))

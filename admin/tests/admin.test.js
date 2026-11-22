@@ -49,3 +49,11 @@ test('learning records show progress without embedding handwritten images or str
   assert.equal(records[1].summary, '2 个单词')
   assert.deepEqual(JSON.parse(records[0].details), { name: '学员' })
 })
+
+test('pinyin path summary counts each stage independently from toolbox cards', () => {
+  const records = summarizeProgress({
+    kids_pinyin_progress_v1: { learnedIds: { a: true } },
+    kids_pinyin_path_v1: { 'home-sounds': true, 'home-beats': true, 'school-writing': true }
+  })
+  assert.deepEqual(records.map(({ summary }) => summary), ['1 个', '大班启蒙 2 节 · 小学衔接 1 节'])
+})

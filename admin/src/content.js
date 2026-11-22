@@ -1,6 +1,7 @@
 export const collections = {
   poems: { label: '古诗词', sections: { items: '诗词篇目', themes: '主题', stages: '学段' } },
-  pinyin: { label: '拼音', sections: { initials: '声母', finals: '韵母', special: '整体认读', recipes: '拼读例组', sounds: '发音表' } },
+  'pinyin-path': { label: '拼音课程', sections: { preschool: '大班启蒙', primary: '小学衔接' } },
+  pinyin: { label: '拼音工具箱', sections: { initials: '声母', finals: '韵母', special: '整体认读', recipes: '拼读例组', sounds: '发音表' } },
   english: { label: '英语', sections: { alphabet: '字母', categories: '词汇分类', words: '词汇', scenes: '对话场景', games: '游戏题目' } },
   geography: { label: '地理', sections: { regions: '区域', provinces: '省份和城市', cityHighlights: '城市特色', quiz: '地理问答' } }
 }

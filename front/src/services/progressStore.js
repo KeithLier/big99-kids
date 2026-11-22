@@ -1,12 +1,26 @@
-import { ref } from 'vue'
+import { ref, shallowRef } from 'vue'
 import { api } from './api.js'
 
 export const progressStatus = ref('idle')
+const pinyinPathKey = 'kids_pinyin_path_v1'
+export const completedPinyinLessons = shallowRef({})
 let active = null
 
 const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key)
 const snapshotValue = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value))
 const makeDraftKey = id => `kids-study:progress-draft:${id}`
+
+function refreshCompletedLessons() {
+  completedPinyinLessons.value = {
+    ...active?.records[pinyinPathKey],
+    ...active?.pending[pinyinPathKey]
+  }
+}
+
+export function completePinyinLesson(id) {
+  if (completedPinyinLessons.value[id] === true) return true
+  return writeProgress(pinyinPathKey, { ...active?.pending[pinyinPathKey], [id]: true })
+}
 
 function persistDraft(scope) {
   try {
@@ -25,6 +39,7 @@ export function openProgress(id, token, snapshot) {
     if (draft && typeof draft === 'object' && !Array.isArray(draft)) pending = draft
   } catch { /* No recoverable tab draft. */ }
   active = { id, token, records: snapshot.records, revision: snapshot.revision, pending, timer: null, inflight: null }
+  refreshCompletedLessons()
   progressStatus.value = 'saved'
   if (Object.keys(pending).length) schedule(active)
 }
@@ -32,6 +47,7 @@ export function openProgress(id, token, snapshot) {
 export function closeProgress() {
   if (active) clearTimeout(active.timer)
   active = null
+  refreshCompletedLessons()
   progressStatus.value = 'idle'
 }
 
@@ -43,6 +59,7 @@ export function writeProgress(key, value) {
   if (!active) return false
   // Capture a plain snapshot so Vue mutations cannot change a queued write.
   active.pending[key] = value === null ? null : JSON.parse(JSON.stringify(value))
+  if (key === pinyinPathKey) refreshCompletedLessons()
   persistDraft(active)
   schedule(active)
   return true
@@ -60,7 +77,7 @@ async function send(scope) {
     const records = { ...scope.records }
     for (const [key, value] of Object.entries(patch)) {
       if (value === null) delete records[key]
-      else records[key] = value
+      else records[key] = key === pinyinPathKey ? { ...records[key], ...value } : value
     }
     try {
       const saved = await api('/progress', { token: scope.token, method: 'PUT', body: { records, revision: scope.revision } })
@@ -77,6 +94,7 @@ async function send(scope) {
       if (scope.pending[key] === patch[key]) delete scope.pending[key]
     }
     persistDraft(scope)
+    if (active === scope && has(patch, pinyinPathKey)) refreshCompletedLessons()
   }
 }
 

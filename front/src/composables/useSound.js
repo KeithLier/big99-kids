@@ -140,10 +140,12 @@ export function useSound() {
       pitch = defaultPitch,
       voiceURI = '',
       onEnd = null,
-      onBoundary = null
+      onBoundary = null,
+      onError = null
     } = options
 
     if (!soundEnabled.value || !('speechSynthesis' in window)) {
+      onError?.()
       if (onEnd) setTimeout(onEnd, 300)
       return
     }
@@ -231,15 +233,17 @@ export function useSound() {
         isSpeaking.value = false
         if (onEnd) onEnd()
       }
-      utter.onerror = () => {
+      utter.onerror = event => {
         clearTtsKeepAlive()
         isSpeaking.value = false
+        if (!['canceled', 'interrupted'].includes(event.error)) onError?.()
         if (onEnd) onEnd()
       }
       window.speechSynthesis.speak(utter)
     } catch (e) {
       clearTtsKeepAlive()
       isSpeaking.value = false
+      onError?.()
       if (onEnd) onEnd()
     }
   }

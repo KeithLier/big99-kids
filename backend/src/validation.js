@@ -4,9 +4,9 @@ import { normalizePhone, validPassword } from './security.js'
 export const progressKeys = [
   'big99_kid_profile_v1', 'big99_completed_cells_v3', 'kids_poetry_progress_v1',
   'kids_pinyin_progress_v1', 'kids_english_progress_v1', 'kids_geo_progress_v1',
-  'big99_daily_history_v1'
+  'big99_daily_history_v1', 'kids_pinyin_path_v1'
 ]
-export const collections = ['poems', 'pinyin', 'english', 'geography']
+export const collections = ['poems', 'pinyin', 'pinyin-path', 'english', 'geography']
 const blockedKeys = new Set(['__proto__', 'constructor', 'prototype'])
 
 export function isObject(value) {
@@ -52,6 +52,11 @@ export function parseProgress(body) {
     if (!isObject(value) && !(key === 'big99_kid_profile_v1' && value === null)) {
       throw new ApiError(400, 'INVALID_PROGRESS', '学习记录格式无效')
     }
+  }
+  const pinyinPath = records.kids_pinyin_path_v1
+  if (pinyinPath && (Object.keys(pinyinPath).length > 64 ||
+    !Object.entries(pinyinPath).every(([id, completed]) => /^(home|school)-[a-z0-9-]{1,48}$/.test(id) && completed === true))) {
+    throw new ApiError(400, 'INVALID_PROGRESS', '拼音课程记录格式无效')
   }
   const profile = records.big99_kid_profile_v1
   if (profile) {
@@ -111,6 +116,8 @@ export function validateContentShape(collection, value, baseline) {
       if (!isObject(item) || Object.keys(item).length !== keys.length || !keys.every(key => Object.hasOwn(item, key))) return false
       if (typeof item.answer === 'string' && Array.isArray(item.options)
         && !item.options.some(option => option === item.answer || option?.word === item.answer || option?.en === item.answer)) return false
+      if (collection === 'pinyin-path' && Array.isArray(item.options)
+        && new Set(item.options).size !== item.options.length) return false
       keys.forEach(key => remaining.push([item[key], original[key], `${path}.${key}`]))
     } else {
       const field = path.slice(path.lastIndexOf('.') + 1)

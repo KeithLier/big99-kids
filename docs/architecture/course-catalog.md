@@ -1,11 +1,12 @@
 # 课程内容维护
 
-`front/src/services/catalog.js` 序列化既有课程数据，`backend/scripts/seed-content.js` 将四套内容及其初始结构写入 MySQL。初始化需先执行数据库迁移，再在仓库根目录运行 `npm run seed-content -w backend`。重复运行保留已发布版本。课程结构升级应提供明确的数据迁移，保留已发布内容和稳定标识。
+`front/src/services/catalog.js` 序列化课程数据，`backend/scripts/seed-content.js` 将课程内容及其初始结构写入 MySQL。初始化需先执行数据库迁移，再在仓库根目录运行 `npm run seed-content -w backend`。重复运行保留已发布版本。课程结构升级应提供明确的数据迁移，保留已发布内容和稳定标识。
 
 | 类型 | 数据字段 | 对应学习页 |
 |---|---|---|
 | `poems` | `items` 诗词，`themes` 主题，`stages` 学段 | 首页推荐、古诗列表和详情 |
-| `pinyin` | `initials` 声母，`finals` 韵母，`special` 整体认读，`recipes` 拼读配方，`sounds` 读音 | 拼音认读、跟读和练习 |
+| `pinyin` | `initials` 声母，`finals` 韵母，`special` 整体认读，`recipes` 拼读配方，`sounds` 读音 | 拼音工具箱 |
+| `pinyin-path` | `preschool` 大班启蒙，`primary` 小学衔接 | 拼音学习路线 |
 | `english` | `alphabet` 字母，`categories` 主题，`words` 单词，`scenes` 情景剧，`games` 闯关 | 英语学习和练习 |
 | `geography` | `regions` 地区，`provinces` 省和城市，`cityHighlights` 城市补充资料，`quiz` 题目 | 地理地图、城市百科和问答 |
 
@@ -14,3 +15,11 @@
 拼音部分的配方会复用声母、韵母、整体认读或其他配方的声调例词。数据目录仅在其原始归属处提供可编辑的 `tones`。一处编辑会更新复用它的所有课程入口。
 
 学习端在课程页初始化前加载各课程快照，验证结构后将内容填回现有数据对象。旧版或损坏的快照保留该课程的随包默认数据。笔迹和学习进度使用独立的用户数据接口。
+
+## 拼音课程路线
+
+`/pinyin` 默认显示 5 节大班家庭启蒙活动，通过听辨、模仿、拍节奏和押韵建立语音意识。小学衔接提供 11 节课程，涵盖声母、韵母、整体认读、声调、两拼及三拼、标调和四线三格。原有字卡、声调训练、拼读和游戏位于 `/pinyin/toolbox`。
+
+已有环境升级后执行 `npm run seed-content -w backend`，将 `pinyin-path` 写入现有的课程表。无需修改表结构。该命令可重跑，保留已有课程与管理端发布版本。管理端在「课程内容 → 拼音课程」编辑课文、示例与题目，课程 ID 和结构固定。两端仍使用既有课程接口，学习端登录或重新加载时读取发布版本。
+
+每节答完才保存完成标记到独立的 `kids_pinyin_path_v1`，旧版字卡记录继续保存在 `kids_pinyin_progress_v1`。多设备发生版本冲突时保留双方完成的课程。管理端在学生学习记录中分阶段显示课程完成数。听读使用浏览器普通话语音合成，声音不可用时可查看文本提示或由家长读出示例。
