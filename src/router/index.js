@@ -17,6 +17,12 @@ const router = createRouter({
     {
       path: '/pinyin',
       name: 'pinyin',
+      component: () => import('../views/PinyinPathView.vue'),
+      meta: { title: '拼音学习 · 大班启蒙与小学衔接' }
+    },
+    {
+      path: '/pinyin/toolbox',
+      name: 'pinyin-toolbox',
       component: () => import('../views/PinyinView.vue'),
       meta: { title: '🔤 汉语拼音启蒙乐园 - 四线三格与趣味闯关' }
     },

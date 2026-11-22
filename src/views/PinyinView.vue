@@ -1,6 +1,7 @@
 <template>
   <div class="pinyin-page">
     <div class="pinyin-container">
+      <RouterLink to="/pinyin" class="toolbox-back">← 返回拼音课程</RouterLink>
       <!-- Top Hero Header (紧凑精简设计，最大化留出学习互动区) -->
       <section class="pinyin-hero">
         <div class="hero-left">
@@ -1147,6 +1148,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+.toolbox-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #2453a4;
+  font-weight: 700;
+}
+
 .pinyin-page {
   padding: 20px 20px 56px;
 }

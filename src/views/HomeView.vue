@@ -71,7 +71,7 @@
 
             <div class="mini-stats-grid" @click.stop>
               <div class="mini-stat pinyin-stat" @click="goTo('/pinyin')" title="进入汉语拼音乐园">
-                <span class="stat-num">{{ pinyinLearnedCount }}<small>/63</small></span>
+                <span class="stat-num">{{ pinyinLessonCount }}<small>/{{ pinyinLessons.length }}</small></span>
                 <span class="stat-label">🔤 拼音</span>
               </div>
               <div class="mini-stat english-stat" @click="goTo('/english')" title="进入快乐英语乐园">
@@ -115,16 +115,16 @@
                   <div>
                     <div class="course-title-group">
                       <h3>汉语拼音启蒙乐园</h3>
-                      <span class="course-badge pinyin-badge">幼小衔接核心</span>
+                      <span class="course-badge pinyin-badge">大班启蒙</span>
                     </div>
-                    <p class="course-meta">23个声母 · 24个韵母 · 16个整体认读音节</p>
+                    <p class="course-meta">听说小游戏 · 小学衔接 · 拼音工具箱</p>
                   </div>
                 </div>
-                <span class="progress-tag pinyin-tag">已点亮 {{ pinyinLearnedCount }} / 63</span>
+                <span class="progress-tag pinyin-tag">已完成 {{ pinyinLessonCount }} / {{ pinyinLessons.length }} 节</span>
               </div>
 
               <p class="card-desc">
-                配备<strong>左置常驻标准四线三格黑板</strong>、朗朗上口的<strong>拍手顺口溜</strong>、动态 SVG <strong>四声调过山车小火车</strong>与<strong>魔法两拼/三拼实验室</strong>，更有三大捉迷藏闯关游戏！
+                和家人一起<strong>听声音、拍节奏、找押韵词</strong>。准备好后，可以继续练习<strong>声母、韵母和拼读</strong>。
               </p>
 
               <div class="feature-highlights">
@@ -136,7 +136,7 @@
 
               <div class="card-footer">
                 <div class="course-progress-bar">
-                  <div class="bar-fill pinyin-fill" :style="{ width: Math.min(100, Math.round((pinyinLearnedCount / 63) * 100)) + '%' }"></div>
+                  <div class="bar-fill pinyin-fill" :style="{ width: Math.round((pinyinLessonCount / pinyinLessons.length) * 100) + '%' }"></div>
                 </div>
                 <span class="enter-link pinyin-link">进入拼音认读乐园 ➔</span>
               </div>
@@ -378,6 +378,8 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ALL_POEMS } from '../data'
+import { PINYIN_PATH } from '../data/pinyinPath.js'
+import { completedPinyinLessons } from '../composables/usePinyinPathProgress.js'
 import { useKidsProfile } from '../composables/useKidsProfile'
 import { useSound } from '../composables/useSound'
 import { useVoiceStudio } from '../composables/useVoiceStudio'
@@ -390,7 +392,6 @@ const {
   mulGoldCount,
   poetryLearnedCount,
   totalPoetryStars,
-  pinyinLearnedCount,
   englishLettersCount,
   englishWordsCount,
   englishScenesCount,
@@ -420,13 +421,18 @@ const nextLockedSticker = computed(() => {
   return unlockedStickers.value.find(s => !s.unlocked) || null
 })
 
+const pinyinLessons = [...PINYIN_PATH.preschool, ...PINYIN_PATH.primary]
+const countPinyinLessons = lessons => lessons.filter(lesson => completedPinyinLessons.value[lesson.id] === true).length
+const pinyinLessonCount = computed(() => countPinyinLessons(pinyinLessons))
+const preschoolDone = computed(() => countPinyinLessons(PINYIN_PATH.preschool))
+
 const recommendedCourse = computed(() => {
-  if (pinyinLearnedCount.value < 63) {
+  if (preschoolDone.value < PINYIN_PATH.preschool.length) {
     return {
       path: '/pinyin',
       icon: '🚀',
-      label: pinyinLearnedCount.value > 0 ? '继续学习：汉语拼音启蒙' : '开始第一课：汉语拼音启蒙',
-      progressText: `${pinyinLearnedCount.value}/63 已点亮`
+      label: preschoolDone.value > 0 ? '继续学习：大班拼音启蒙' : '开始第一节：大班拼音启蒙',
+      progressText: `${preschoolDone.value}/${PINYIN_PATH.preschool.length} 节已完成`
     }
   }
   if (englishLettersCount.value < 26) {
