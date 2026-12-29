@@ -1,0 +1,16 @@
+# 本地大体积原始素材库备份（实际使用已压缩至 public/pvz-assets/）
+pvz/
+
+# 非当前前端站点构建所需目录
+front/
+admin/
+backend/
+docs/
+tests/
+
+# 构建产物与依赖缓存
+dist/
+node_modules/
+.git/
+.DS_Store
+*.local

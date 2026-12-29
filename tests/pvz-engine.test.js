@@ -13,11 +13,17 @@ test('8 大场景与全部原版素材文件完整存在，10 个关卡波次与
   assert.equal(PVZ_THEMES.length, 8, '应包含 8 大战场主题场景')
   const themeIds = new Set(PVZ_THEMES.map(t => t.id))
 
-  // 验证所有声明的图片与音频素材文件真实存在于本地 pvz/ 目录
+  // 验证所有声明的图片与音频素材文件真实存在于 public/pvz-assets/ 且总体积受控（便于 Git 与 Vercel 快速部署）
+  let totalAssetBytes = 0
   for (const relPath of listAllRequiredPvzFiles()) {
-    const absPath = path.resolve(process.cwd(), 'pvz', relPath)
-    assert.equal(fs.existsSync(absPath), true, `缺少本地素材文件: pvz/${relPath}`)
+    const absPath = path.resolve(process.cwd(), 'public', 'pvz-assets', relPath)
+    assert.equal(fs.existsSync(absPath), true, `缺少精简素材文件: public/pvz-assets/${relPath}`)
+    totalAssetBytes += fs.statSync(absPath).size
   }
+  assert.ok(
+    totalAssetBytes < 5 * 1024 * 1024,
+    `public/pvz-assets 总体积应小于 5MB，当前 ${(totalAssetBytes / 1048576).toFixed(2)} MB`
+  )
 
   assert.equal(Object.keys(ZOMBIES_CONFIG).length, 12, '应包含 12 类经典与高难僵尸')
   assert.equal(PVZ_LEVELS.length, 10)

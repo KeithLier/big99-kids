@@ -4,7 +4,6 @@ import path from 'node:path'
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath, URL } from 'node:url'
-import { listAllRequiredPvzFiles } from './src/pvz/config/assets.js'
 
 if (!globalThis.crypto) {
   globalThis.crypto = webcrypto
@@ -24,7 +23,8 @@ const MIME_MAP = {
 }
 
 function createPvzLocalAssetsPlugin() {
-  const pvzRoot = path.resolve(fileURLToPath(new URL('./pvz', import.meta.url)))
+  // 指向已精简压缩并纳入 Git 的 public/pvz-assets 目录（Vite 构建时会自动复制至 dist/pvz-assets）
+  const pvzRoot = path.resolve(fileURLToPath(new URL('./public/pvz-assets', import.meta.url)))
 
   function serveMiddleware(req, res, next) {
     if (!req.url) return next()
@@ -87,18 +87,6 @@ function createPvzLocalAssetsPlugin() {
     },
     configurePreviewServer(server) {
       server.middlewares.use('/pvz-assets', serveMiddleware)
-    },
-    writeBundle(options) {
-      if (!fs.existsSync(pvzRoot)) return
-      const outDir = options.dir || path.resolve(fileURLToPath(new URL('./dist', import.meta.url)))
-      const targetRoot = path.join(outDir, 'pvz-assets')
-      for (const relPath of listAllRequiredPvzFiles()) {
-        const srcPath = path.resolve(pvzRoot, relPath)
-        if (!fs.existsSync(srcPath)) continue
-        const destPath = path.resolve(targetRoot, relPath)
-        fs.mkdirSync(path.dirname(destPath), { recursive: true })
-        fs.copyFileSync(srcPath, destPath)
-      }
     }
   }
 }

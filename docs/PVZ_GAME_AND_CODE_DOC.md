@@ -82,14 +82,14 @@
 
 | 序号 | 主题 ID | 场景名称 | 原版底图素材 | 除草机款式 | 专属 BGM | 视觉特色 |
 | :---: | --- | --- | --- | --- | --- | --- |
-| 1 | `town` | 🏡 经典美国小镇 | `scene/meiguoxiaozhen.png` | `smallcars1.png` | `Tutorial_Grasswalk_LongLoop.MP3` | 经典阳光草坪棋盘格 |
-| 2 | `street` | 🛣️ 城市公路防线 | `gui/sence03..png` | `smallcars1.png` | `Tutorial_Grasswalk_LongLoop.MP3` | 柏油路面 + 街头白色虚线粉笔格子 (`chalkGrid`) |
-| 3 | `night` | 🌙 月夜星光草坪 | `scene/meiguoxiaozhen.png` | `smallcars1.png` | `Pirate_HugeWave2_Loop.MP3` | 离屏烘焙夜色渐变、弯月与闪烁星光 (`atmosphere: 'night'`) |
-| 4 | `sunset` | 🌇 金秋落日小镇 | `scene/meiguoxiaozhen.png` | `smallcars1.png` | `Music_Map_Loop.MP3` | 暖橙夕阳余晖与右上角柔光光斑 (`atmosphere: 'sunset'`) |
-| 5 | `egypt` | 🏜️ 神秘埃及金字塔 | `scene/shenmiaiji.png` | `smallcars2.png` | `Egypt_HugeWave_B.MP3` | 沙漠金字塔石板网格与法老除草机 |
-| 6 | `arabia` | 🕌 阿拉伯蛇谷大漠 | `gui/sence01..png` | `smallcars2.png` | `WesternHugeWaveVarLoop.MP3` | 异域赤沙宫殿地砖 |
-| 7 | `pirate` | 🏴‍☠️ 海盗港湾甲板 | `scene/haidaowan.png` | `smallcars3.png` | `Pirate_MainLoop.MP3` | 第 6 列起切换木桥甲板材质 (`bridgeSplitCol: 5`) |
-| 8 | `west` | 🤠 狂野西部小镇 | `scene/kuangyexibu.png` | `smallcars4.png` | `WildWest_Main_Loop.MP3` | 西部荒漠沙地与牛仔矿车除草机 |
+| 1 | `town` | 🏡 经典美国小镇 | `scene/meiguoxiaozhen.jpg` | `smallcars1.png` | `PrizeMenu.MP3` | 经典阳光草坪棋盘格 |
+| 2 | `street` | 🛣️ 城市公路防线 | `gui/sence03.jpg` | `smallcars1.png` | `PrizeMenu.MP3` | 柏油路面 + 街头白色虚线粉笔格子 (`chalkGrid`) |
+| 3 | `night` | 🌙 月夜星光草坪 | `scene/meiguoxiaozhen.jpg` | `smallcars1.png` | `Pirate_HugeWave2_Loop.MP3` | 离屏烘焙夜色渐变、弯月与闪烁星光 (`atmosphere: 'night'`) |
+| 4 | `sunset` | 🌇 金秋落日小镇 | `scene/meiguoxiaozhen.jpg` | `smallcars1.png` | `PrizeMenu.MP3` | 暖橙夕阳余晖与右上角柔光光斑 (`atmosphere: 'sunset'`) |
+| 5 | `egypt` | 🏜️ 神秘埃及金字塔 | `scene/shenmiaiji.jpg` | `smallcars2.png` | `WesternHugeWaveVarLoop.MP3` | 沙漠金字塔石板网格与法老除草机 |
+| 6 | `arabia` | 🕌 阿拉伯蛇谷大漠 | `gui/sence01.jpg` | `smallcars2.png` | `WesternHugeWaveVarLoop.MP3` | 异域赤沙宫殿地砖 |
+| 7 | `pirate` | 🏴‍☠️ 海盗港湾甲板 | `scene/haidaowan.jpg` | `smallcars3.png` | `Pirate_HugeWave2_Loop.MP3` | 第 6 列起切换木桥甲板材质 (`bridgeSplitCol: 5`) |
+| 8 | `west` | 🤠 狂野西部小镇 | `scene/kuangyexibu.jpg` | `smallcars4.png` | `WesternHugeWaveVarLoop.MP3` | 西部荒漠沙地与牛仔矿车除草机 |
 
 ---
 
@@ -375,10 +375,10 @@ $$\text{speedScale} = 1 + (\text{difficultyScale} - 1) \times 0.18$$
 
 ## 13. 本地资源中间件与持久化存储
 
-### 13.1 Vite 本地素材插件 (`vite.config.js` · `createPvzLocalAssetsPlugin`)
-- **开发 / 预览服务**：将 `/pvz-assets/*` 安全映射至仓库根目录 `pvz/`（校验 `targetPath.startsWith(pvzRoot + path.sep)` 防目录穿越）。
-- **HTTP `206 Partial Content` 分段 Range 支持**：正确响应浏览器 `<audio>` 发起的 `Range: bytes=start-end` 请求，并在 `res.on('close')` 时调用 `stream.destroy()`，保障 Safari/Chrome 循环播放与关闭瞬间释放文件句柄。
-- **按需构建打包 (`writeBundle`)**：生产构建仅复制 `listAllRequiredPvzFiles()` 清单中实际引用的素材至 `dist/pvz-assets/`，避免把未使用的冗余原始文件打入发布包。
+### 13.1 本地精简素材目录、`vite.config.js` 中间件与 `.vercelignore`
+- **精简素材目录 (`public/pvz-assets/`)**：从 82 MB（988 文件）原始 `pvz/` 备份中仅提取实际使用的 **48 个文件（总计 `4.18 MB`）**并纳入 Git，其中 6 张高清场景图转为同分辨率渐进式 JPG（`0.79 MB`），29 张透明 PNG 保持精确像素坐标（`1.04 MB`），8 场景复用 3 首轻量化原版循环 BGM + 10 项原版音效（`2.34 MB`）。
+- **开发 / 预览 Range 流式中间件**：`vite.config.js` 中 `createPvzLocalAssetsPlugin()` 将 `/pvz-assets/*` 映射至 `public/pvz-assets/`，响应 `<audio>` 的 HTTP `206 Partial Content` 分段 Range 请求并在 `res.on('close')` 时释放流句柄；生产构建由 Vite 原生将 `public/pvz-assets/` 同步至 `dist/pvz-assets/`。
+- **Vercel 轻量化上传 (`.vercelignore`)**：显式排除 `pvz/`（82 MB 本地原始素材备份）、`front/`、`admin/`、`backend/`、`docs/`、`tests/`、`dist/`、`node_modules/`，确保 `vercel --prod` 与 Git 自动构建总上传体积仅约 **8 MB**。
 
 ### 13.2 `localStorage` 持久化数据结构
 1. **每日学习积分账本** — Key: `kids_daily_sun_ledger_v1`
