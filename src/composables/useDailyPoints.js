@@ -2,7 +2,8 @@ import { ref, computed } from 'vue'
 
 export const DAILY_POINTS_KEY = 'kids_daily_sun_ledger_v1'
 export const PVZ_UNLOCK_THRESHOLD = 100
-export const PVZ_LEVEL_TICKET_COST = 15
+export const PVZ_LEVEL_TICKET_COST = 50
+export const PVZ_WIN_REWARD_POINTS = 30
 
 export const SUBJECT_LABELS = {
   pinyin: '🔤 拼音启蒙',
@@ -10,6 +11,7 @@ export const SUBJECT_LABELS = {
   poetry: '📜 古诗词画卷',
   big99: '🎠 大九九速算',
   geo: '🗺️ 中国地理',
+  pvz_win: '🌻 僵尸通关奖励',
   bonus: '🔑 家长试玩奖励'
 }
 
@@ -31,6 +33,7 @@ export function createEmptyDailyLedger (dateKey = getTodayDateKey()) {
       poetry: 0,
       big99: 0,
       geo: 0,
+      pvz_win: 0,
       bonus: 0
     },
     logs: []
@@ -65,6 +68,7 @@ function loadLedgerFromStorage (storage, now = new Date()) {
         poetry: Math.max(0, Number(parsed.sources?.poetry) || 0),
         big99: Math.max(0, Number(parsed.sources?.big99) || 0),
         geo: Math.max(0, Number(parsed.sources?.geo) || 0),
+        pvz_win: Math.max(0, Number(parsed.sources?.pvz_win) || 0),
         bonus: Math.max(0, Number(parsed.sources?.bonus) || 0)
       },
       logs: Array.isArray(parsed.logs) ? parsed.logs.slice(0, 60) : []
@@ -87,7 +91,9 @@ function saveLedgerToStorage (ledger, storage) {
 export function createDailyPointsStore ({
   storage = null,
   nowProvider = () => new Date(),
-  unlockThreshold = PVZ_UNLOCK_THRESHOLD
+  unlockThreshold = PVZ_UNLOCK_THRESHOLD,
+  ticketCost = PVZ_LEVEL_TICKET_COST,
+  winReward = PVZ_WIN_REWARD_POINTS
 } = {}) {
   const storeStorage = () => getStorage(storage)
   const ledger = ref(loadLedgerFromStorage(storeStorage(), nowProvider()))
@@ -163,6 +169,13 @@ export function createDailyPointsStore ({
     return { ok: true, spent: amount, remaining: Math.max(0, next.earnedTotal - next.spentTotal) }
   }
 
+  function rewardPvzWin (levelLabel = '') {
+    const reason = levelLabel
+      ? `挑战成功 ${levelLabel} 额外奖励 +${winReward} 积分`
+      : `植物大战僵尸挑战成功奖励 +${winReward} 积分`
+    return earnDailyPoints('pvz_win', winReward, reason)
+  }
+
   function computeInitialSunBudget () {
     const current = syncForToday()
     const available = Math.max(0, current.earnedTotal - current.spentTotal)
@@ -192,15 +205,24 @@ export function createDailyPointsStore ({
     return Math.max(0, ledger.value.earnedTotal - ledger.value.spentTotal)
   })
 
-  // 严格遵循需求：当赚取的积分大于门槛（>= unlockThreshold + 1）才能开启游戏
-  const isPvzUnlocked = computed(() => todayEarnedPoints.value > unlockThreshold)
+  // 每天新增满 unlockThreshold（默认 100 分）即可解锁植物大战僵尸
+  const isPvzUnlocked = computed(() => todayEarnedPoints.value >= unlockThreshold)
 
   const pointsNeededToUnlock = computed(() =>
-    Math.max(0, unlockThreshold + 1 - todayEarnedPoints.value)
+    Math.max(0, unlockThreshold - todayEarnedPoints.value)
   )
 
   const unlockProgressPercent = computed(() =>
-    Math.min(100, Math.round((todayEarnedPoints.value / (unlockThreshold + 1)) * 100))
+    Math.min(100, Math.round((todayEarnedPoints.value / Math.max(1, unlockThreshold)) * 100))
+  )
+
+  // 已解锁且当日剩余可用积分满足每局门票消耗（默认 50 分）才能开局
+  const canAffordPvzRound = computed(() =>
+    isPvzUnlocked.value && todayAvailablePoints.value >= ticketCost
+  )
+
+  const pointsNeededForNextRound = computed(() =>
+    Math.max(0, ticketCost - todayAvailablePoints.value)
   )
 
   return {
@@ -211,10 +233,13 @@ export function createDailyPointsStore ({
     isPvzUnlocked,
     pointsNeededToUnlock,
     unlockProgressPercent,
+    canAffordPvzRound,
+    pointsNeededForNextRound,
     syncForToday,
     refreshDailyPoints,
     earnDailyPoints,
     spendDailyPoints,
+    rewardPvzWin,
     computeInitialSunBudget,
     resetDailyPointsForTest
   }

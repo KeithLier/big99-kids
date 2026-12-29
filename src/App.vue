@@ -38,7 +38,7 @@
           <router-link to="/pvz" class="nav-pill pvz-pill" active-class="active" @click="playClickSound">
             <span>🌻</span> 植物大战僵尸
             <span class="pvz-nav-tag" :class="{ unlocked: isPvzUnlocked }">
-              {{ isPvzUnlocked ? `☀️${todayEarnedPoints}` : '🔒' }}
+              {{ isPvzUnlocked ? `☀️${todayAvailablePoints}` : '🔒' }}
             </span>
           </router-link>
           <router-link to="/voice-settings" class="nav-pill voice-pill" active-class="active" @click="playClickSound">
@@ -117,7 +117,7 @@ const {
 } = useKidsProfile()
 
 const { soundEnabled, toggleSound, playClickSound, stopSpeech } = useSound()
-const { todayEarnedPoints, isPvzUnlocked } = useDailyPoints()
+const { todayAvailablePoints, isPvzUnlocked } = useDailyPoints()
 const { currentRoleObj } = useVoiceStudio()
 
 function scrollActiveNavIntoView() {

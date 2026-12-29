@@ -25,13 +25,13 @@
           再赚 <strong>{{ pointsNeededToUnlock }}</strong> 积分，即可开启植物大战僵尸！
         </h1>
         <p class="lock-desc">
-          每天在学习乐园里赚取的积分<strong>大于 {{ PVZ_UNLOCK_THRESHOLD }} 分</strong>（即满 {{ PVZ_UNLOCK_THRESHOLD + 1 }} 分），就能用学习阳光解锁 10 大经典关卡保卫草坪！
+          每天在学习乐园里新增满 <strong>{{ PVZ_UNLOCK_THRESHOLD }} 积分</strong>即可解锁游玩！每局消耗 <strong>{{ PVZ_LEVEL_TICKET_COST }} 积分</strong>，挑战成功额外奖励 <strong>+{{ PVZ_WIN_REWARD_POINTS }} 积分</strong>，挑战失败不加分。
         </p>
 
         <div class="lock-progress-panel">
           <div class="lock-progress-head">
-            <span>☀️ 今日已赚取学习阳光</span>
-            <strong>{{ todayEarnedPoints }} / {{ PVZ_UNLOCK_THRESHOLD + 1 }} 分</strong>
+            <span>☀️ 今日已新增学习积分</span>
+            <strong>{{ todayEarnedPoints }} / {{ PVZ_UNLOCK_THRESHOLD }} 分</strong>
           </div>
           <div class="lock-progress-bar">
             <div class="lock-progress-fill" :style="{ width: unlockProgressPercent + '%' }"></div>
@@ -79,19 +79,34 @@
       <div class="lobby-hero">
         <div class="lobby-hero-left">
           <div class="lobby-pill-row">
-            <span class="unlocked-pill">☀️ 今日学习已赚 {{ todayEarnedPoints }} 分 · 已解锁</span>
-            <span class="sun-budget-pill">💰 可用阳光积分 {{ todayAvailablePoints }}（下关开局自带 {{ initialSunPreview }} ☀️）</span>
+            <span class="unlocked-pill">☀️ 今日已获 {{ todayEarnedPoints }} 分 · 已解锁</span>
+            <span class="sun-budget-pill" :class="{ low: !canAffordPvzRound }">
+              💰 可用积分 {{ todayAvailablePoints }}（每局 -{{ PVZ_LEVEL_TICKET_COST }} · 胜 +{{ PVZ_WIN_REWARD_POINTS }} · 败 0）
+            </span>
             <span v-if="pvzProgress.hasTrophy" class="trophy-pill">🏆 黄金向日葵奖杯</span>
           </div>
           <h1 class="lobby-title">🌻 植物大战僵尸 · 10 关冒险保卫战</h1>
           <p class="lobby-sub">
-            使用本地全套原版植物、僵尸与草坪音效！每通关 1 关解锁 1 种经典植物，每局开战消耗 {{ PVZ_LEVEL_TICKET_COST }} 点今日积分门票。
+            使用本地原版植物、僵尸与草坪音效！每通关 1 关解锁新植物并奖励 <strong>+{{ PVZ_WIN_REWARD_POINTS }} 积分</strong>；每开一局消耗 <strong>{{ PVZ_LEVEL_TICKET_COST }} 积分</strong>，积分用完需先去学习赚取。
           </p>
         </div>
 
         <div class="lobby-hero-actions">
-          <button type="button" class="lobby-action-btn primary" @click="startLevel(highestPlayableLevel)">
-            ▶ 继续第 {{ highestPlayableLevel }} 关（{{ getLevelById(highestPlayableLevel).code }}）
+          <button
+            v-if="canAffordPvzRound"
+            type="button"
+            class="lobby-action-btn primary"
+            @click="startLevel(highestPlayableLevel)"
+          >
+            ▶ 挑战第 {{ highestPlayableLevel }} 关（-{{ PVZ_LEVEL_TICKET_COST }} 分）
+          </button>
+          <button
+            v-else
+            type="button"
+            class="lobby-action-btn need-study-btn"
+            @click="goStudy('/pinyin')"
+          >
+            📚 积分不足（还差 {{ pointsNeededForNextRound }} 分），去学习
           </button>
           <button type="button" class="lobby-action-btn" @click="showAlmanac = true; playClick()">
             📖 植物与僵尸图鉴 ({{ unlockedPlantIds.length }}/10)
@@ -101,6 +116,41 @@
           </button>
           <button type="button" class="lobby-action-btn close-lobby-btn" @click="closePvzToHome">
             ✕ 关闭游戏
+          </button>
+        </div>
+      </div>
+
+      <!-- 积分消耗完毕 / 不足 50 分引导去学习重新获取 -->
+      <div v-if="!canAffordPvzRound" class="insufficient-points-banner">
+        <div class="insufficient-head">
+          <strong>⚡ 当前可用积分 {{ todayAvailablePoints }} 分，还差 {{ pointsNeededForNextRound }} 分就能再开一局（每局需 {{ PVZ_LEVEL_TICKET_COST }} 分）！</strong>
+          <span>挑一个喜欢的学科学习一下，赚满 {{ PVZ_LEVEL_TICKET_COST }} 分马上回来继续保卫草坪吧：</span>
+        </div>
+        <div class="study-shortcuts compact">
+          <button type="button" class="study-jump-card" @click="goStudy('/pinyin')">
+            <span class="s-ico">🔤</span>
+            <strong>拼音启蒙</strong>
+            <span class="s-pts">每课 +10~20 ☀️</span>
+          </button>
+          <button type="button" class="study-jump-card" @click="goStudy('/english')">
+            <span class="s-ico">🌈</span>
+            <strong>英语剧场</strong>
+            <span class="s-pts">情景剧 +25 ☀️</span>
+          </button>
+          <button type="button" class="study-jump-card" @click="goStudy('/poetry')">
+            <span class="s-ico">📜</span>
+            <strong>古诗词画卷</strong>
+            <span class="s-pts">背诵 +15~25 ☀️</span>
+          </button>
+          <button type="button" class="study-jump-card" @click="goStudy('/big99')">
+            <span class="s-ico">🎠</span>
+            <strong>大九九速算</strong>
+            <span class="s-pts">金格 +20 ☀️</span>
+          </button>
+          <button type="button" class="study-jump-card" @click="goStudy('/geography')">
+            <span class="s-ico">🗺️</span>
+            <strong>中国地理</strong>
+            <span class="s-pts">新省 +15 ☀️</span>
           </button>
         </div>
       </div>
@@ -158,7 +208,8 @@
           :class="{
             cleared: lv.id <= pvzProgress.maxClearedLevel,
             current: lv.id === highestPlayableLevel,
-            locked: lv.id > highestPlayableLevel
+            locked: lv.id > highestPlayableLevel,
+            'no-ticket': lv.id <= highestPlayableLevel && !canAffordPvzRound
           }"
           @click="lv.id <= highestPlayableLevel && startLevel(lv.id)"
         >
@@ -302,6 +353,7 @@
             <div class="pause-modal">
               <h2>⏸️ 战斗已暂停</h2>
               <p>当前关卡：{{ battleState.levelCode }} {{ battleState.levelTitle }}（第 {{ battleState.currentWave }}/{{ battleState.totalWaves }} 波）</p>
+              <p class="modal-points-note">当前剩余可用积分：<strong>{{ todayAvailablePoints }}</strong> 分（重开需消耗 {{ PVZ_LEVEL_TICKET_COST }} 分）</p>
               <div class="modal-btns">
                 <button type="button" class="m-btn primary" @click="onTogglePause">▶ 继续战斗</button>
                 <button
@@ -312,7 +364,14 @@
                 >
                   ↙ 退出全屏
                 </button>
-                <button type="button" class="m-btn" @click="restartCurrentLevel">↺ 重新本关</button>
+                <button
+                  type="button"
+                  class="m-btn"
+                  :disabled="!canAffordPvzRound"
+                  @click="restartCurrentLevel"
+                >
+                  {{ canAffordPvzRound ? `↺ 重新本关 (-${PVZ_LEVEL_TICKET_COST}分)` : '🔒 积分不足重开' }}
+                </button>
                 <button type="button" class="m-btn danger" @click="exitBattle">✕ 关闭返回大厅</button>
               </div>
             </div>
@@ -323,7 +382,10 @@
             <div class="plaque-modal win-plaque">
               <img :src="assetUrl(PVZ_IMAGES.result_win)" alt="战斗胜利" class="plaque-bg" />
               <div class="plaque-content">
-                <p class="plaque-subtitle">太棒了！你成功守卫了 {{ battleState.levelCode }} 草坪（击退 {{ battleState.killedZombies }} 只僵尸）！</p>
+                <p class="plaque-subtitle">太棒了！守卫 {{ battleState.levelCode }} 成功（击退 {{ battleState.killedZombies }} 只僵尸）！</p>
+                <div class="win-points-pill">
+                  🎉 通关奖励 +{{ PVZ_WIN_REWARD_POINTS }} 积分 · 当前可用 {{ todayAvailablePoints }} 分
+                </div>
                 <div class="unlock-reward-showcase">
                   <template v-if="battleState.unlockPlant === 'trophy'">
                     <div class="reward-trophy">🏆</div>
@@ -342,12 +404,20 @@
                 </div>
                 <div class="modal-btns">
                   <button
-                    v-if="currentLevelId < 10"
+                    v-if="currentLevelId < 10 && canAffordPvzRound"
                     type="button"
                     class="m-btn primary"
                     @click="startLevel(currentLevelId + 1)"
                   >
-                    🚀 挑战下一关 ({{ getLevelById(currentLevelId + 1).code }})
+                    🚀 挑战下一关 ({{ getLevelById(currentLevelId + 1).code }} · -{{ PVZ_LEVEL_TICKET_COST }}分)
+                  </button>
+                  <button
+                    v-else-if="currentLevelId < 10 && !canAffordPvzRound"
+                    type="button"
+                    class="m-btn primary"
+                    @click="exitBattle"
+                  >
+                    📚 积分不足 {{ PVZ_LEVEL_TICKET_COST }} 分，回大厅去学习
                   </button>
                   <button type="button" class="m-btn" @click="exitBattle">🗺️ 返回 10 关大厅</button>
                 </div>
@@ -361,9 +431,24 @@
               <img :src="assetUrl(PVZ_IMAGES.result_failed)" alt="战斗失败" class="plaque-bg" />
               <div class="plaque-content lose-content">
                 <h3>🧟 僵尸吃掉了你的脑子！</h3>
-                <p>别灰心！前期多种向日葵攒阳光，并用坚果墙挡在前排，再试一次一定能赢！</p>
+                <p>本次挑战未获得积分（剩余可用积分：<strong>{{ todayAvailablePoints }}</strong> 分）。前期多种向日葵攒阳光，再试一次一定能赢！</p>
                 <div class="modal-btns">
-                  <button type="button" class="m-btn primary" @click="restartCurrentLevel">↺ 再挑战一次</button>
+                  <button
+                    v-if="canAffordPvzRound"
+                    type="button"
+                    class="m-btn primary"
+                    @click="restartCurrentLevel"
+                  >
+                    ↺ 再挑战一次 (-{{ PVZ_LEVEL_TICKET_COST }}分)
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="m-btn primary"
+                    @click="exitBattle"
+                  >
+                    📚 积分不足（还差 {{ pointsNeededForNextRound }} 分），去学习赚积分
+                  </button>
                   <button type="button" class="m-btn" @click="exitBattle">🗺️ 返回大厅</button>
                 </div>
               </div>
@@ -465,7 +550,12 @@
 import { ref, reactive, computed, onMounted, onBeforeUnmount, onUnmounted, onDeactivated, watch, nextTick } from 'vue'
 import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import PvzTopBar from '../components/pvz/PvzTopBar.vue'
-import { useDailyPoints, PVZ_UNLOCK_THRESHOLD, PVZ_LEVEL_TICKET_COST } from '../composables/useDailyPoints.js'
+import {
+  useDailyPoints,
+  PVZ_UNLOCK_THRESHOLD,
+  PVZ_LEVEL_TICKET_COST,
+  PVZ_WIN_REWARD_POINTS
+} from '../composables/useDailyPoints.js'
 import { useKidsProfile } from '../composables/useKidsProfile.js'
 import { useSound } from '../composables/useSound.js'
 import { PVZ_IMAGES, PVZ_THEMES, getPvzThemeById, getPvzAssetUrl } from '../pvz/config/assets.js'
@@ -487,8 +577,11 @@ const {
   isPvzUnlocked,
   pointsNeededToUnlock,
   unlockProgressPercent,
+  canAffordPvzRound,
+  pointsNeededForNextRound,
   earnDailyPoints,
   spendDailyPoints,
+  rewardPvzWin,
   computeInitialSunBudget,
   refreshDailyPoints
 } = useDailyPoints()
@@ -806,20 +899,37 @@ function renderFrame(ts) {
 
 async function startLevel(levelId) {
   if (isStartingLevel) return
+
+  // 严格校验今日解锁门槛（满 100 积分）与单局门票（消耗 50 积分，不足则禁止开局）
+  if (!isPvzUnlocked.value) {
+    showToast(`🔒 每天新增满 ${PVZ_UNLOCK_THRESHOLD} 积分才能解锁植物大战僵尸哦！`)
+    return
+  }
+
+  const lv = getLevelById(levelId)
+  const initialSun = Math.min(350, Math.max(150, computeInitialSunBudget() + 50))
+  const ticketRes = spendDailyPoints(
+    PVZ_LEVEL_TICKET_COST,
+    `挑战 ${lv.code} ${lv.title}（消耗 ${PVZ_LEVEL_TICKET_COST} 积分）`
+  )
+  if (!ticketRes.ok) {
+    const need = Math.max(1, PVZ_LEVEL_TICKET_COST - todayAvailablePoints.value)
+    showToast(`☀️ 可用积分不足 ${PVZ_LEVEL_TICKET_COST} 分（当前 ${todayAvailablePoints.value} 分），再学习赚 ${need} 分才能继续玩哦！`)
+    if (viewMode.value === 'battle') {
+      exitBattle()
+    }
+    return
+  }
+
   isStartingLevel = true
   const sessionId = ++battleSessionId
+  let winRewardGranted = false
 
   stopLoop()
   cleanupDragListeners()
   pvzAudio.stopAll()
 
   try {
-    const lv = getLevelById(levelId)
-    const initialSun = Math.min(350, Math.max(150, computeInitialSunBudget() + 50))
-    if (todayAvailablePoints.value >= PVZ_LEVEL_TICKET_COST) {
-      spendDailyPoints(PVZ_LEVEL_TICKET_COST, `挑战 ${lv.code} ${lv.title}`)
-    }
-
     currentLevelId.value = lv.id
     selectedPlant.value = null
     selectedConveyorUid.value = null
@@ -847,8 +957,10 @@ async function startLevel(levelId) {
       onEvent: (type, payload) => {
         if (sessionId !== battleSessionId) return
         pvzAudio.handleEngineEvent(type, payload)
-        if (type === 'win') {
+        if (type === 'win' && !winRewardGranted) {
+          winRewardGranted = true
           markLevelCleared(lv.id, engine?.killedZombies || 0)
+          rewardPvzWin(`${lv.code} ${lv.title}`)
           pvzAudio.playMp3('reward', 0.5)
         }
       }
@@ -1769,6 +1881,72 @@ onUnmounted(() => {
   background: #fef3c7;
   color: #92400e;
   border: 1px solid #fcd34d;
+}
+
+.sun-budget-pill.low {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+}
+
+.lobby-action-btn.need-study-btn {
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  border-color: #b45309;
+}
+
+.insufficient-points-banner {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 2px solid #f59e0b;
+  border-radius: 20px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: 0 8px 20px rgba(245, 158, 11, 0.12);
+}
+
+.insufficient-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #78350f;
+}
+
+.insufficient-head strong {
+  font-size: 15px;
+  color: #b45309;
+}
+
+.insufficient-head span {
+  font-size: 13px;
+}
+
+.study-shortcuts.compact {
+  margin-bottom: 0;
+}
+
+.level-card.no-ticket {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.modal-points-note {
+  font-size: 12.5px;
+  color: #92400e;
+  margin: 4px 0 8px;
+}
+
+.win-points-pill {
+  display: inline-block;
+  margin: 0 auto 6px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  font-size: 12px;
+  font-weight: 900;
 }
 
 .trophy-pill {

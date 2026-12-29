@@ -309,23 +309,23 @@
                       <h3>植物大战僵尸 · 阳光保卫战</h3>
                       <span class="course-badge pvz-badge">10关正版素材</span>
                     </div>
-                    <p class="course-meta">每日学习积分 &gt; {{ PVZ_UNLOCK_THRESHOLD }} 解锁 · 10大经典植物 · 1-1~1-10全关卡</p>
+                    <p class="course-meta">每日新增满 {{ PVZ_UNLOCK_THRESHOLD }} 分解锁 · {{ PVZ_LEVEL_TICKET_COST }}分/局 · 通关奖+{{ PVZ_WIN_REWARD_POINTS }}分</p>
                   </div>
                 </div>
                 <span class="progress-tag pvz-tag">
-                  {{ isPvzUnlocked ? `☀️ 今日 ${todayEarnedPoints} 分 · 已解锁` : `🔒 今日 ${todayEarnedPoints}/${PVZ_UNLOCK_THRESHOLD + 1} 分` }}
+                  {{ isPvzUnlocked ? `☀️ 可用 ${todayAvailablePoints} 分 · 已解锁` : `🔒 今日 ${todayEarnedPoints}/${PVZ_UNLOCK_THRESHOLD} 分` }}
                 </span>
               </div>
 
               <p class="card-desc">
-                用每天学习赚取的阳光积分开启<strong>正版植物大战僵尸 10 关大冒险</strong>！包含<strong>向日葵、豌豆、寒冰、樱桃、火爆辣椒、窝瓜</strong>等 10 大植物，以及<strong>第 5 关坚果保龄球</strong>与<strong>第 10 关传送带决战</strong>！
+                每天学习新增满 <strong>{{ PVZ_UNLOCK_THRESHOLD }} 积分</strong>即可开启<strong>植物大战僵尸 10 关大冒险</strong>！每局消耗 <strong>{{ PVZ_LEVEL_TICKET_COST }} 积分</strong>，挑战成功额外奖励 <strong>+{{ PVZ_WIN_REWARD_POINTS }} 积分</strong>，失败不加分，积分用完回乐园继续学习获取！
               </p>
 
               <div class="feature-highlights">
-                <span>☀️ 积分&gt;{{ PVZ_UNLOCK_THRESHOLD }}解锁</span>
-                <span>🌱 10种经典植物</span>
-                <span>🎳 1-5坚果保龄球</span>
-                <span>🏆 1-10终极决战</span>
+                <span>☀️ 满{{ PVZ_UNLOCK_THRESHOLD }}分解锁</span>
+                <span>🎟️ {{ PVZ_LEVEL_TICKET_COST }}分/局</span>
+                <span>🎉 胜+{{ PVZ_WIN_REWARD_POINTS }}分</span>
+                <span>🏆 10关全植物</span>
               </div>
 
               <div class="card-footer">
@@ -333,7 +333,7 @@
                   <div class="bar-fill pvz-fill" :style="{ width: unlockProgressPercent + '%' }"></div>
                 </div>
                 <span class="enter-link pvz-link">
-                  {{ isPvzUnlocked ? '立即保卫草坪 (10关) ➔' : `再赚 ${pointsNeededToUnlock} 分解锁 ➔` }}
+                  {{ isPvzUnlocked ? (canAffordPvzRound ? '立即保卫草坪 (10关) ➔' : `积分不足(${todayAvailablePoints}/${PVZ_LEVEL_TICKET_COST}) ➔`) : `再赚 ${pointsNeededToUnlock} 分解锁 ➔` }}
                 </span>
               </div>
             </div>
@@ -421,7 +421,12 @@ import { ALL_POEMS } from '../data'
 import { PINYIN_PATH } from '../data/pinyinPath.js'
 import { completedPinyinLessons } from '../composables/usePinyinPathProgress.js'
 import { useKidsProfile } from '../composables/useKidsProfile'
-import { useDailyPoints, PVZ_UNLOCK_THRESHOLD } from '../composables/useDailyPoints'
+import {
+  useDailyPoints,
+  PVZ_UNLOCK_THRESHOLD,
+  PVZ_LEVEL_TICKET_COST,
+  PVZ_WIN_REWARD_POINTS
+} from '../composables/useDailyPoints'
 import { useSound } from '../composables/useSound'
 import { useVoiceStudio } from '../composables/useVoiceStudio'
 
@@ -448,7 +453,9 @@ const {
 const { playClickSound, playSuccessSound, speakText } = useSound()
 const {
   todayEarnedPoints,
+  todayAvailablePoints,
   isPvzUnlocked,
+  canAffordPvzRound,
   pointsNeededToUnlock,
   unlockProgressPercent
 } = useDailyPoints()
