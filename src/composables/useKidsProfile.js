@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import { useDailyPoints } from './useDailyPoints.js'
 
 export const PROFILE_KEY = 'big99_kid_profile_v1'
 export const MUL_STORAGE_KEY = 'big99_completed_cells_v3'
@@ -70,6 +71,8 @@ export const PET_STICKERS = [
 ]
 
 export function useKidsProfile() {
+  const { earnDailyPoints, refreshDailyPoints } = useDailyPoints()
+
   function refreshFromStorage() {
     kidProfile.value = normalizeProfile(safeLoadJSON(PROFILE_KEY, null))
     mulCompleted.value = readCompletedCells()
@@ -77,15 +80,27 @@ export function useKidsProfile() {
     pinyinProgress.value = safeLoadJSON(PINYIN_STORAGE_KEY, { learnedIds: {}, tonePlayed: 0, spellCount: 0, gameStars: 0 })
     englishProgress.value = safeLoadJSON(ENGLISH_STORAGE_KEY, { learnedLetters: {}, learnedWords: {}, completedScenes: {}, gameStars: 0 })
     geoProgress.value = safeLoadJSON(GEO_STORAGE_KEY, { exploredProvinces: {}, exploredCities: {}, gameStars: 0 })
+    refreshDailyPoints()
   }
 
   function saveCompletedCells(data) {
+    const prev = mulCompleted.value || {}
     const copy = data && typeof data === 'object' && !Array.isArray(data) ? { ...data } : {}
+    let newCells = 0
+    let newGold = 0
     for (const key of Object.keys(copy)) {
       if (copy[key] === true) copy[key] = 2
+      const prevVal = Number(prev[key]) || 0
+      const nextVal = Number(copy[key]) || 0
+      if (prevVal === 0 && nextVal > 0) newCells++
+      if (prevVal < 3 && nextVal >= 3) newGold++
     }
     mulCompleted.value = copy
     safeSaveJSON(MUL_STORAGE_KEY, copy)
+    const gained = newCells * 8 + newGold * 12
+    if (gained > 0) {
+      earnDailyPoints('big99', gained, newGold > 0 ? `大九九点亮金格 +${gained}` : `大九九点亮新口诀 +${gained}`)
+    }
   }
 
   function clearCompletedCells() {
@@ -189,6 +204,17 @@ export function useKidsProfile() {
     }
     safeSaveJSON(POETRY_STORAGE_KEY, poetryProgress.value)
 
+    let poetryGain = 0
+    if (patch.readDone && !prev.readDone) poetryGain += 15
+    if (patch.gameDone && !prev.gameDone) poetryGain += 20
+    if (patch.quizDone && !prev.quizDone) poetryGain += 25
+    if (poetryGain === 0 && (patch.readDone || patch.gameDone || patch.quizDone)) {
+      poetryGain = 5
+    }
+    if (poetryGain > 0) {
+      earnDailyPoints('poetry', poetryGain, patch.logText || `古诗词学习 +${poetryGain}`)
+    }
+
     try {
       const hist = safeLoadJSON(HISTORY_KEY, { days: {}, achievements: {} })
       const now = new Date()
@@ -217,6 +243,7 @@ export function useKidsProfile() {
   function recordPinyinProgress(action = {}) {
     const prev = pinyinProgress.value || { learnedIds: {}, tonePlayed: 0, spellCount: 0, gameStars: 0 }
     const nextLearned = { ...(prev.learnedIds || {}) }
+    const isNewId = Boolean(action.id && !nextLearned[action.id])
     if (action.id) {
       nextLearned[action.id] = true
     }
@@ -229,6 +256,14 @@ export function useKidsProfile() {
     }
     pinyinProgress.value = next
     safeSaveJSON(PINYIN_STORAGE_KEY, next)
+    const gained =
+      (isNewId ? 10 : action.id ? 2 : 0) +
+      (action.toneDelta ? action.toneDelta * 3 : 0) +
+      (action.spellDelta ? action.spellDelta * 4 : 0) +
+      (action.starDelta ? action.starDelta * 15 : 0)
+    if (gained > 0) {
+      earnDailyPoints('pinyin', gained, action.starDelta ? `拼音闯关赢星 +${gained}` : `拼音认读练习 +${gained}`)
+    }
     return next
   }
 
@@ -237,6 +272,9 @@ export function useKidsProfile() {
     const nextLetters = { ...(prev.learnedLetters || {}) }
     const nextWords = { ...(prev.learnedWords || {}) }
     const nextScenes = { ...(prev.completedScenes || {}) }
+    const isNewLetter = Boolean(action.letter && !nextLetters[action.letter])
+    const isNewWord = Boolean(action.word && !nextWords[action.word])
+    const isNewScene = Boolean(action.sceneId && !nextScenes[action.sceneId])
     if (action.letter) nextLetters[action.letter] = true
     if (action.word) nextWords[action.word] = true
     if (action.sceneId) nextScenes[action.sceneId] = true
@@ -249,6 +287,14 @@ export function useKidsProfile() {
     }
     englishProgress.value = next
     safeSaveJSON(ENGLISH_STORAGE_KEY, next)
+    const gained =
+      (isNewLetter ? 8 : action.letter ? 2 : 0) +
+      (isNewWord ? 8 : action.word ? 2 : 0) +
+      (isNewScene ? 25 : action.sceneId ? 8 : 0) +
+      (action.starDelta ? action.starDelta * 15 : 0)
+    if (gained > 0) {
+      earnDailyPoints('english', gained, action.sceneId ? `英语情景剧演练 +${gained}` : `英语学习 +${gained}`)
+    }
     return next
   }
 
@@ -256,6 +302,8 @@ export function useKidsProfile() {
     const prev = geoProgress.value || { exploredProvinces: {}, exploredCities: {}, gameStars: 0 }
     const nextProvinces = { ...(prev.exploredProvinces || {}) }
     const nextCities = { ...(prev.exploredCities || {}) }
+    const isNewProv = Boolean(action.provinceAdcode && !nextProvinces[String(action.provinceAdcode)])
+    const isNewCity = Boolean(action.cityKey && !nextCities[String(action.cityKey)])
     if (action.provinceAdcode) nextProvinces[String(action.provinceAdcode)] = true
     if (action.cityKey) nextCities[String(action.cityKey)] = true
     const next = {
@@ -266,6 +314,13 @@ export function useKidsProfile() {
     }
     geoProgress.value = next
     safeSaveJSON(GEO_STORAGE_KEY, next)
+    const gained =
+      (isNewProv ? 15 : 0) +
+      (isNewCity ? 10 : action.cityKey ? 3 : 0) +
+      (action.starDelta ? action.starDelta * 15 : 0)
+    if (gained > 0) {
+      earnDailyPoints('geo', gained, isNewProv ? `探索新省份 +${gained}` : `中国地理百科探索 +${gained}`)
+    }
     return next
   }
 

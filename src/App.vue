@@ -35,6 +35,12 @@
           <router-link to="/geography" class="nav-pill geo-pill" active-class="active" @click="playClickSound">
             <span>🗺️</span> 中国地理
           </router-link>
+          <router-link to="/pvz" class="nav-pill pvz-pill" active-class="active" @click="playClickSound">
+            <span>🌻</span> 植物大战僵尸
+            <span class="pvz-nav-tag" :class="{ unlocked: isPvzUnlocked }">
+              {{ isPvzUnlocked ? `☀️${todayEarnedPoints}` : '🔒' }}
+            </span>
+          </router-link>
           <router-link to="/voice-settings" class="nav-pill voice-pill" active-class="active" @click="playClickSound">
             <span>🎙️</span> 声音工坊
           </router-link>
@@ -79,8 +85,8 @@
     <!-- Global Handwriting Signature Modal -->
     <SignatureModal />
 
-    <!-- Global Floating Voice Recorder ("边学边录" 随手录胶囊) -->
-    <FloatingVoiceRecorder />
+    <!-- Global Floating Voice Recorder ("边学边录" 随手录胶囊，植物大战僵尸页隐藏以免遮挡右下草坪) -->
+    <FloatingVoiceRecorder v-if="route.name !== 'pvz'" />
 
     <!-- Global Toast Notification -->
     <div class="global-toast" :class="{ show: !!globalToastMsg }">
@@ -95,8 +101,10 @@ import { useRoute } from 'vue-router'
 import SignatureModal from './components/SignatureModal.vue'
 import FloatingVoiceRecorder from './components/FloatingVoiceRecorder.vue'
 import { useKidsProfile } from './composables/useKidsProfile'
+import { useDailyPoints } from './composables/useDailyPoints'
 import { useSound } from './composables/useSound'
 import { useVoiceStudio } from './composables/useVoiceStudio'
+import { pvzAudio } from './pvz/engine/PvzAudio'
 
 const route = useRoute()
 const navLinksRef = ref(null)
@@ -109,6 +117,7 @@ const {
 } = useKidsProfile()
 
 const { soundEnabled, toggleSound, playClickSound, stopSpeech } = useSound()
+const { todayEarnedPoints, isPvzUnlocked } = useDailyPoints()
 const { currentRoleObj } = useVoiceStudio()
 
 function scrollActiveNavIntoView() {
@@ -124,8 +133,11 @@ function scrollActiveNavIntoView() {
 
 watch(
   () => route.fullPath,
-  () => {
+  (_, oldPath) => {
     stopSpeech()
+    if (oldPath && (oldPath.startsWith('/pvz') || oldPath.startsWith('/plants-vs-zombies')) && route.name !== 'pvz') {
+      pvzAudio.stopAll()
+    }
     scrollActiveNavIntoView()
   }
 )
@@ -297,6 +309,26 @@ onMounted(() => {
   background: #FFFFFF;
 }
 
+.nav-pill.pvz-pill.active {
+  color: #15803D;
+  border-color: #86EFAC;
+  background: #FFFFFF;
+}
+
+.pvz-nav-tag {
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #FEF3C7;
+  color: #B45309;
+}
+
+.pvz-nav-tag.unlocked {
+  background: #DCFCE7;
+  color: #15803D;
+}
+
 .nav-pill.voice-pill.active {
   color: #6D28D9;
   border-color: #DDD6FE;
@@ -415,13 +447,13 @@ onMounted(() => {
   opacity: 1;
 }
 
-/* iPad 横屏 (1024px ~ 1260px)：单行紧凑排布 7 个导航胶囊，无需折行 */
-@media (min-width: 1024px) and (max-width: 1260px) {
+/* iPad 横屏 (1024px ~ 1320px)：单行紧凑排布 8 个导航胶囊，确保右侧签名与音量按钮不溢出 */
+@media (min-width: 1024px) and (max-width: 1320px) {
   .global-navbar {
-    padding: 8px 14px;
+    padding: 8px 12px;
   }
   .nav-inner {
-    gap: 8px;
+    gap: 6px;
     flex-wrap: nowrap;
   }
   .brand-sub,
@@ -429,7 +461,7 @@ onMounted(() => {
     display: none;
   }
   .brand-title {
-    font-size: 15px;
+    font-size: 14px;
     white-space: nowrap;
   }
   .nav-links {
@@ -438,15 +470,28 @@ onMounted(() => {
     padding: 3px;
   }
   .nav-pill {
-    padding: 6px 9px;
-    font-size: 12.5px;
-    gap: 4px;
+    padding: 6px 8px;
+    font-size: 12px;
+    gap: 3px;
     white-space: nowrap;
   }
+  .pvz-nav-tag {
+    display: none;
+  }
   .kid-profile-pill {
-    padding: 3px 10px 3px 5px;
+    padding: 3px 8px 3px 4px;
     font-size: 12px;
+    gap: 5px;
     white-space: nowrap;
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1180px) {
+  .brand-text {
+    display: none;
+  }
+  .kid-name {
+    display: none;
   }
 }
 

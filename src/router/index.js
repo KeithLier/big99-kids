@@ -71,6 +71,13 @@ const router = createRouter({
       meta: { title: '🗺️ 省份城市地图与百科详情' }
     },
     {
+      path: '/pvz',
+      alias: ['/plants-vs-zombies'],
+      name: 'pvz',
+      component: () => import('../views/PvzView.vue'),
+      meta: { title: '🌻 植物大战僵尸 · 学习阳光保卫战（10关原版素材）' }
+    },
+    {
       path: '/:pathMatch(.*)*',
       redirect: '/'
     }

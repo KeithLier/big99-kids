@@ -262,7 +262,7 @@
           </div>
 
           <!-- Card 5: China Geography Encyclopedia (Teal/Cyan Semantic Theme) -->
-          <div class="feature-card geo-card geo-span-full" @click="goTo('/geography')">
+          <div class="feature-card geo-card" @click="goTo('/geography')">
             <div class="card-body">
               <div class="card-header-row">
                 <div class="course-identity">
@@ -270,24 +270,23 @@
                   <div>
                     <div class="course-title-group">
                       <h3>中国地理百科乐园</h3>
-                      <span class="course-badge geo-badge">34省级行政区 · 含台湾省</span>
+                      <span class="course-badge geo-badge">34省市 · 含台湾省</span>
                     </div>
-                    <p class="course-meta">标准中国地图与南海诸岛 · 省市二级地图下钻 · 城市四维百科双图语音点读</p>
+                    <p class="course-meta">标准中国地图 · 省市二级下钻 · 四维百科双图语音导览</p>
                   </div>
                 </div>
-                <span class="progress-tag geo-tag">已点亮 {{ geoProvincesCount }} / 34 省 · {{ geoCitiesCount }} 城</span>
+                <span class="progress-tag geo-tag">已点亮 {{ geoProvincesCount }} / 34 省</span>
               </div>
 
               <p class="card-desc">
-                配备<strong>标准中国行政区划图（含台湾省与南海诸岛附图）</strong>！点击任意省份即可进入<strong>省级城市地图</strong>，探索每座城市的<strong>📍地理位置、🏞️名胜风景、🍜特色美食、🎭历史文化</strong>，每座城市配备<strong>至少2张精美绘本图鉴</strong>与全程<strong>🔊语音导览朗读</strong>！
+                配备<strong>标准中国行政区划图（含台湾省与南海诸岛附图）</strong>！点击任意省份即可进入<strong>省级城市地图</strong>，探索每座城市的<strong>地理位置、名胜风景、特色美食、历史文化</strong>与全程<strong>语音导览</strong>！
               </p>
 
               <div class="feature-highlights">
-                <span>🇨🇳 标准34省市地图(含台湾省)</span>
-                <span>🏙️ 省份下钻城市地图</span>
-                <span>🖼️ 风景+美食文化双图画卷</span>
-                <span>🔊 全程语音点读导览</span>
-                <span>🧭 地理小博士问答闯关</span>
+                <span>🇨🇳 标准34省市地图</span>
+                <span>🏙️ 省市二级下钻</span>
+                <span>🖼️ 双图绘本画卷</span>
+                <span>🔊 全程语音导览</span>
               </div>
 
               <div class="card-footer">
@@ -295,6 +294,47 @@
                   <div class="bar-fill geo-fill" :style="{ width: Math.min(100, Math.round((geoProvincesCount / 34) * 100)) + '%' }"></div>
                 </div>
                 <span class="enter-link geo-link">进入中国地理百科乐园 ➔</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 6: Plants vs. Zombies Learning Reward Game (Lime/Emerald Theme) -->
+          <div class="feature-card pvz-card" @click="goTo('/pvz')">
+            <div class="card-body">
+              <div class="card-header-row">
+                <div class="course-identity">
+                  <div class="course-icon-box pvz-icon-box">🌻</div>
+                  <div>
+                    <div class="course-title-group">
+                      <h3>植物大战僵尸 · 阳光保卫战</h3>
+                      <span class="course-badge pvz-badge">10关正版素材</span>
+                    </div>
+                    <p class="course-meta">每日学习积分 &gt; {{ PVZ_UNLOCK_THRESHOLD }} 解锁 · 10大经典植物 · 1-1~1-10全关卡</p>
+                  </div>
+                </div>
+                <span class="progress-tag pvz-tag">
+                  {{ isPvzUnlocked ? `☀️ 今日 ${todayEarnedPoints} 分 · 已解锁` : `🔒 今日 ${todayEarnedPoints}/${PVZ_UNLOCK_THRESHOLD + 1} 分` }}
+                </span>
+              </div>
+
+              <p class="card-desc">
+                用每天学习赚取的阳光积分开启<strong>正版植物大战僵尸 10 关大冒险</strong>！包含<strong>向日葵、豌豆、寒冰、樱桃、火爆辣椒、窝瓜</strong>等 10 大植物，以及<strong>第 5 关坚果保龄球</strong>与<strong>第 10 关传送带决战</strong>！
+              </p>
+
+              <div class="feature-highlights">
+                <span>☀️ 积分&gt;{{ PVZ_UNLOCK_THRESHOLD }}解锁</span>
+                <span>🌱 10种经典植物</span>
+                <span>🎳 1-5坚果保龄球</span>
+                <span>🏆 1-10终极决战</span>
+              </div>
+
+              <div class="card-footer">
+                <div class="course-progress-bar">
+                  <div class="bar-fill pvz-fill" :style="{ width: unlockProgressPercent + '%' }"></div>
+                </div>
+                <span class="enter-link pvz-link">
+                  {{ isPvzUnlocked ? '立即保卫草坪 (10关) ➔' : `再赚 ${pointsNeededToUnlock} 分解锁 ➔` }}
+                </span>
               </div>
             </div>
           </div>
@@ -381,6 +421,7 @@ import { ALL_POEMS } from '../data'
 import { PINYIN_PATH } from '../data/pinyinPath.js'
 import { completedPinyinLessons } from '../composables/usePinyinPathProgress.js'
 import { useKidsProfile } from '../composables/useKidsProfile'
+import { useDailyPoints, PVZ_UNLOCK_THRESHOLD } from '../composables/useDailyPoints'
 import { useSound } from '../composables/useSound'
 import { useVoiceStudio } from '../composables/useVoiceStudio'
 
@@ -405,6 +446,12 @@ const {
 } = useKidsProfile()
 
 const { playClickSound, playSuccessSound, speakText } = useSound()
+const {
+  todayEarnedPoints,
+  isPvzUnlocked,
+  pointsNeededToUnlock,
+  unlockProgressPercent
+} = useDailyPoints()
 const { activeVoiceSummaryLabel } = useVoiceStudio()
 
 const totalPoemsCount = ALL_POEMS.length
@@ -895,6 +942,7 @@ onMounted(() => {
 .poetry-icon-box { background: #FFFBEB; border: 1px solid #FDE68A; }
 .math-icon-box { background: #F0F9FF; border: 1px solid #BAE6FD; }
 .geo-icon-box { background: #F0FDFA; border: 1px solid #99F6E4; }
+.pvz-icon-box { background: #F7FEE7; border: 1px solid #BEF264; }
 
 .course-title-group {
   display: flex;
@@ -921,6 +969,7 @@ onMounted(() => {
 .poetry-badge { background: #FFFBEB; color: #B45309; }
 .math-badge { background: #F0F9FF; color: #0369A1; }
 .geo-badge { background: #F0FDFA; color: #0F766E; }
+.pvz-badge { background: #ECFCCB; color: #3F6212; }
 
 .course-meta {
   font-size: 12.5px;
@@ -942,6 +991,7 @@ onMounted(() => {
 .poetry-tag { background: #FFFBEB; color: #B45309; border: 1px solid #FDE68A; }
 .math-tag { background: #F0F9FF; color: #0369A1; border: 1px solid #BAE6FD; }
 .geo-tag { background: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; }
+.pvz-tag { background: #F7FEE7; color: #3F6212; border: 1px solid #BEF264; }
 
 .card-desc {
   font-size: 13.5px;
@@ -1023,6 +1073,7 @@ onMounted(() => {
 .poetry-fill { background: #F59E0B; }
 .math-fill { background: #0EA5E9; }
 .geo-fill { background: #0D9488; }
+.pvz-fill { background: linear-gradient(90deg, #F59E0B, #65A30D); }
 
 .enter-link {
   font-size: 13px;
@@ -1035,6 +1086,7 @@ onMounted(() => {
 .poetry-link { color: #D97706; }
 .math-link { color: #0284C7; }
 .geo-link { color: #0F766E; }
+.pvz-link { color: #4D7C0F; }
 
 /* Level 3: Bottom Section (Daily Poem & Sticker Book) */
 .bottom-grid-section {

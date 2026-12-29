@@ -1,5 +1,6 @@
 import { readonly, ref } from 'vue'
 import { PINYIN_PATH } from '../data/pinyinPath.js'
+import { useDailyPoints } from './useDailyPoints.js'
 
 const storageKey = 'kids_pinyin_path_v1'
 const lessonIds = [...PINYIN_PATH.preschool, ...PINYIN_PATH.primary].map(lesson => lesson.id)
@@ -30,7 +31,11 @@ export function savePinyinProgress() {
 
 export function completePinyinLesson(id) {
   if (!lessonIds.includes(id)) return
-  if (completed.value[id] === true && status.value !== 'error') return
+  const alreadyDone = completed.value[id] === true
+  if (alreadyDone && status.value !== 'error') return
   completed.value = { ...completed.value, [id]: true }
   savePinyinProgress()
+  if (!alreadyDone) {
+    useDailyPoints().earnDailyPoints('pinyin', 20, '完成拼音启蒙课时 +20')
+  }
 }
