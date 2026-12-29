@@ -1,0 +1,10 @@
+{
+  "name": "萌娃智慧成长乐园",
+  "short_name": "萌娃乐园",
+  "description": "幼小衔接与少儿全科启蒙互动平台（含植物大战僵尸学习阳光保卫战）",
+  "start_url": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#1a2e05",
+  "theme_color": "#1f9d4c"
+}

@@ -1,5 +1,14 @@
 <template>
-  <div class="pvz-page" :class="{ 'fullscreen-stage': isFullscreen && viewMode === 'battle' }">
+  <div
+    ref="pvzPageRef"
+    class="pvz-page"
+    :class="{
+      'battle-active': isPvzUnlocked && viewMode === 'battle',
+      'fullscreen-stage': isFullscreen && viewMode === 'battle',
+      'native-fullscreen': enteredNativeFullscreen && isFullscreen && viewMode === 'battle'
+    }"
+    :style="battlePageStyle"
+  >
     <!-- 场景 1：今日学习积分未超过门槛 -> 锁屏激励引导页 -->
     <section v-if="!isPvzUnlocked" class="pvz-lock-shell">
       <div class="lock-card">
@@ -267,24 +276,42 @@
             </div>
           </transition>
 
+          <!-- 战局内悬浮提示（全屏原生顶层内同样清晰可见） -->
+          <transition name="banner-pop">
+            <div v-if="stageToastMsg" class="stage-toast-pill">
+              {{ stageToastMsg }}
+            </div>
+          </transition>
+
           <!-- 底部操作引导条 -->
           <div v-if="battleState.status === 'playing'" class="battle-hint-strip">
             <span v-if="shovelMode">🪓 铁铲模式：点击草坪上已种植的植物即可铲除（点击右键或再次点铁铲取消）</span>
             <span v-else-if="selectedPlant">
               🌱 已选中「{{ PLANTS_CONFIG[selectedPlant]?.name }}」，点击{{ battleState.mode === 'bowling' ? '红线左侧草坪滚出坚果' : '草坪空地即可种植' }}
             </span>
+            <span v-else-if="isFullscreen">
+              💡 拖放植物卡到草坪种植，滑过阳光连收 +25；点右上角「⏸️ 菜单」可暂停或退出全屏
+            </span>
             <span v-else>
               💡 提示：点击或拖拽上方植物卡到草坪种植；点击或滑过草坪金色阳光可 +25 阳光！
             </span>
           </div>
 
-          <!-- 暂停遮罩 -->
+          <!-- 暂停遮罩（全屏模式下「退出全屏」统一收纳于此，杜绝 iPad 误触） -->
           <div v-if="battleState.status === 'paused'" class="battle-modal-backdrop">
             <div class="pause-modal">
               <h2>⏸️ 战斗已暂停</h2>
               <p>当前关卡：{{ battleState.levelCode }} {{ battleState.levelTitle }}（第 {{ battleState.currentWave }}/{{ battleState.totalWaves }} 波）</p>
               <div class="modal-btns">
                 <button type="button" class="m-btn primary" @click="onTogglePause">▶ 继续战斗</button>
+                <button
+                  v-if="isFullscreen"
+                  type="button"
+                  class="m-btn"
+                  @click="exitFullscreenAndResume"
+                >
+                  ↙ 退出全屏
+                </button>
                 <button type="button" class="m-btn" @click="restartCurrentLevel">↺ 重新本关</button>
                 <button type="button" class="m-btn danger" @click="exitBattle">✕ 关闭返回大厅</button>
               </div>
@@ -485,10 +512,14 @@ const parentAnswer = ref('')
 const parentError = ref('')
 const isFullscreen = ref(false)
 
+const pvzPageRef = ref(null)
 const canvasRef = ref(null)
 const stageBoxRef = ref(null)
 const stageViewportRef = ref(null)
 const stageFitSize = reactive({ width: 0, height: 0 })
+const battleViewportHeight = ref(0)
+const enteredNativeFullscreen = ref(false)
+const stageToastMsg = ref('')
 const selectedPlant = ref(null)
 const selectedConveyorUid = ref(null)
 const shovelMode = ref(false)
@@ -508,9 +539,10 @@ let lastBannerText = ''
 let dragStartState = null
 let suppressNextCardClick = false
 let isPointerDownOnCanvas = false
-let enteredNativeFullscreen = false
-let bodyOverflowBeforeFullscreen = null
+let pageScrollSnapshot = null
 let stageResizeObserver = null
+let stageToastTimer = null
+let shownIpadFullscreenTip = false
 
 const battleState = reactive({
   status: 'playing',
@@ -535,8 +567,16 @@ const battleState = reactive({
 
 const initialSunPreview = computed(() => Math.min(350, Math.max(150, computeInitialSunBudget() + 50)))
 
+const battlePageStyle = computed(() => {
+  if (!isPvzUnlocked.value || viewMode.value !== 'battle') return undefined
+  if (battleViewportHeight.value > 0) {
+    return { height: `${battleViewportHeight.value}px` }
+  }
+  return undefined
+})
+
 const fullscreenStageStyle = computed(() => {
-  if (!isFullscreen.value || viewMode.value !== 'battle') return undefined
+  if (!isPvzUnlocked.value || viewMode.value !== 'battle') return undefined
   if (stageFitSize.width > 0 && stageFitSize.height > 0) {
     return {
       width: `${stageFitSize.width}px`,
@@ -545,6 +585,15 @@ const fullscreenStageStyle = computed(() => {
   }
   return undefined
 })
+
+function showBattleHint(msg, durationMs = 2600) {
+  stageToastMsg.value = msg
+  if (stageToastTimer) clearTimeout(stageToastTimer)
+  stageToastTimer = setTimeout(() => {
+    stageToastMsg.value = ''
+    stageToastTimer = null
+  }, durationMs)
+}
 
 function getLevelZombieCount(lv) {
   return lv.waves.reduce((sum, w) => sum + w.spawns.length, 0)
@@ -697,9 +746,17 @@ function stopLoop() {
   }
 }
 
+function preventDragTouchScroll(e) {
+  if (dragStartState && e.cancelable) {
+    e.preventDefault()
+  }
+}
+
 function cleanupDragListeners() {
   window.removeEventListener('pointermove', onWindowDragMove)
   window.removeEventListener('pointerup', onWindowDragEnd)
+  window.removeEventListener('pointercancel', onWindowDragCancel)
+  window.removeEventListener('touchmove', preventDragTouchScroll)
   dragStartState = null
   dragGhost.value = null
   isPointerDownOnCanvas = false
@@ -710,7 +767,14 @@ function shutdownPvz() {
   isStartingLevel = false
   stopLoop()
   cleanupDragListeners()
+  if (stageToastTimer) {
+    clearTimeout(stageToastTimer)
+    stageToastTimer = null
+  }
+  stageToastMsg.value = ''
   exitFullscreenMode()
+  lockPageScroll(false)
+  disconnectStageResizeObserver()
   engine = null
   pvzAudio.stopAll()
 }
@@ -823,7 +887,14 @@ function exitBattle() {
   isStartingLevel = false
   stopLoop()
   cleanupDragListeners()
+  if (stageToastTimer) {
+    clearTimeout(stageToastTimer)
+    stageToastTimer = null
+  }
+  stageToastMsg.value = ''
   exitFullscreenMode()
+  lockPageScroll(false)
+  disconnectStageResizeObserver()
   viewMode.value = 'lobby'
   selectedPlant.value = null
   selectedConveyorUid.value = null
@@ -863,7 +934,7 @@ function onSelectConveyor(card) {
   }
 }
 
-function onStartDragFromBar({ plantId, conveyorUid, clientX, clientY }) {
+function onStartDragFromBar({ plantId, conveyorUid, clientX, clientY, pointerId = null, pointerType = 'mouse' }) {
   if (!engine || engine.status !== 'playing') return
   cleanupDragListeners()
   dragStartState = {
@@ -871,14 +942,23 @@ function onStartDragFromBar({ plantId, conveyorUid, clientX, clientY }) {
     conveyorUid,
     startX: clientX,
     startY: clientY,
+    pointerId,
+    isTouch: pointerType === 'touch',
     dragging: false
   }
   window.addEventListener('pointermove', onWindowDragMove)
   window.addEventListener('pointerup', onWindowDragEnd)
+  window.addEventListener('pointercancel', onWindowDragCancel)
+  window.addEventListener('touchmove', preventDragTouchScroll, { passive: false })
 }
 
 function onWindowDragMove(e) {
   if (!dragStartState || !engine || engine.status !== 'playing') return
+  if (dragStartState.pointerId !== null && e.pointerId !== dragStartState.pointerId) return
+  if (dragStartState.isTouch && e.cancelable) {
+    e.preventDefault()
+  }
+  const dropY = dragStartState.isTouch ? e.clientY - 24 : e.clientY
   if (!dragStartState.dragging) {
     if (Math.hypot(e.clientX - dragStartState.startX, e.clientY - dragStartState.startY) < 8) {
       return
@@ -891,35 +971,47 @@ function onWindowDragMove(e) {
       plantId: dragStartState.plantId,
       conveyorUid: dragStartState.conveyorUid,
       x: e.clientX,
-      y: e.clientY
+      y: dropY
     }
   }
   if (dragGhost.value) {
     dragGhost.value.x = e.clientX
-    dragGhost.value.y = e.clientY
+    dragGhost.value.y = dropY
   }
-  updateHoverCellFromClient(e.clientX, e.clientY)
+  updateHoverCellFromClient(e.clientX, dropY)
+}
+
+function onWindowDragCancel(e) {
+  if (dragStartState && dragStartState.pointerId !== null && e.pointerId !== dragStartState.pointerId) return
+  cleanupDragListeners()
+  hoverCell.value = null
 }
 
 function onWindowDragEnd(e) {
-  window.removeEventListener('pointermove', onWindowDragMove)
-  window.removeEventListener('pointerup', onWindowDragEnd)
+  if (dragStartState && dragStartState.pointerId !== null && e.pointerId !== dragStartState.pointerId) return
   const state = dragStartState
-  dragStartState = null
   const ghost = dragGhost.value
-  dragGhost.value = null
+  cleanupDragListeners()
+  hoverCell.value = null
   if (!state || !state.dragging || !ghost || !engine || engine.status !== 'playing') return
   suppressNextCardClick = true
   setTimeout(() => {
     suppressNextCardClick = false
   }, 60)
-  const cell = clientToLawnCell(e.clientX, e.clientY)
+  const dropY = state.isTouch ? e.clientY - 24 : e.clientY
+  const cell = clientToLawnCell(e.clientX, dropY)
   if (cell) {
     const res = engine.placePlant(ghost.plantId, cell.row, cell.col, ghost.conveyorUid)
     if (res.ok) {
       selectedPlant.value = null
       selectedConveyorUid.value = null
       syncBattleState(true)
+    } else if (res.reason === 'behind_bowling_line') {
+      showBattleHint('🎳 坚果保龄球请在红色虚线左侧投掷哦！')
+    } else if (res.reason === 'inactive_row') {
+      showBattleHint('🌱 请把植物种在绿色草坪上哦！')
+    } else if (res.reason === 'occupied') {
+      showBattleHint('🌿 这个格子里已经有植物啦，换个空位试试！')
     }
   }
 }
@@ -960,16 +1052,36 @@ function getNativeFullscreenElement() {
   return document.fullscreenElement || document.webkitFullscreenElement || null
 }
 
-function lockBodyScroll(locked) {
-  if (typeof document === 'undefined' || !document.body) return
+function getVisibleViewportHeight() {
+  if (typeof window === 'undefined') return 0
+  const vv = window.visualViewport
+  return Math.floor(vv && vv.height > 0 ? vv.height : window.innerHeight)
+}
+
+function lockPageScroll(locked) {
+  if (typeof document === 'undefined' || !document.body || !document.documentElement) return
   if (locked) {
-    if (bodyOverflowBeforeFullscreen === null) {
-      bodyOverflowBeforeFullscreen = document.body.style.overflow
+    if (pageScrollSnapshot === null) {
+      pageScrollSnapshot = {
+        bodyOverflow: document.body.style.overflow,
+        bodyOverscroll: document.body.style.overscrollBehavior,
+        htmlOverflow: document.documentElement.style.overflow,
+        htmlOverscroll: document.documentElement.style.overscrollBehavior
+      }
     }
     document.body.style.overflow = 'hidden'
-  } else if (bodyOverflowBeforeFullscreen !== null) {
-    document.body.style.overflow = bodyOverflowBeforeFullscreen
-    bodyOverflowBeforeFullscreen = null
+    document.body.style.overscrollBehavior = 'none'
+    document.documentElement.style.overflow = 'hidden'
+    document.documentElement.style.overscrollBehavior = 'none'
+    if (typeof window !== 'undefined' && window.scrollY > 0) {
+      window.scrollTo(0, 0)
+    }
+  } else if (pageScrollSnapshot !== null) {
+    document.body.style.overflow = pageScrollSnapshot.bodyOverflow
+    document.body.style.overscrollBehavior = pageScrollSnapshot.bodyOverscroll
+    document.documentElement.style.overflow = pageScrollSnapshot.htmlOverflow
+    document.documentElement.style.overscrollBehavior = pageScrollSnapshot.htmlOverscroll
+    pageScrollSnapshot = null
   }
 }
 
@@ -980,12 +1092,22 @@ function disconnectStageResizeObserver() {
   }
 }
 
-function updateFullscreenStageSize() {
-  if (!isFullscreen.value || viewMode.value !== 'battle') {
+function updateBattleStageSize() {
+  if (!isPvzUnlocked.value || viewMode.value !== 'battle') {
+    battleViewportHeight.value = 0
     stageFitSize.width = 0
     stageFitSize.height = 0
     return
   }
+
+  const visibleH = getVisibleViewportHeight()
+  if (isFullscreen.value) {
+    battleViewportHeight.value = visibleH
+  } else if (pvzPageRef.value && visibleH > 0) {
+    const topOffset = Math.max(0, Math.floor(pvzPageRef.value.getBoundingClientRect().top))
+    battleViewportHeight.value = Math.max(300, visibleH - topOffset)
+  }
+
   const viewportEl = stageViewportRef.value
   if (!viewportEl) return
   const rect = viewportEl.getBoundingClientRect()
@@ -994,32 +1116,44 @@ function updateFullscreenStageSize() {
   stageFitSize.height = fitted.height
 }
 
-function scheduleFullscreenStageFit() {
+function scheduleBattleStageFit() {
   nextTick(() => {
-    updateFullscreenStageSize()
+    updateBattleStageSize()
     if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => updateFullscreenStageSize())
+      requestAnimationFrame(() => updateBattleStageSize())
     }
   })
 }
 
+async function tryElementFullscreen(el) {
+  if (!el) return false
+  try {
+    if (typeof el.requestFullscreen === 'function') {
+      try {
+        await el.requestFullscreen({ navigationUI: 'hide' })
+      } catch (err) {
+        if (err && err.name === 'TypeError') {
+          await el.requestFullscreen()
+        } else {
+          throw err
+        }
+      }
+      return Boolean(getNativeFullscreenElement())
+    }
+    if (typeof el.webkitRequestFullscreen === 'function') {
+      el.webkitRequestFullscreen()
+      return true
+    }
+  } catch {}
+  return false
+}
+
 async function requestNativeFullscreen() {
   if (typeof document === 'undefined') return false
-  const target = document.documentElement
-  if (!target) return false
-  try {
-    if (typeof target.requestFullscreen === 'function') {
-      await target.requestFullscreen()
-      return true
-    }
-    if (typeof target.webkitRequestFullscreen === 'function') {
-      target.webkitRequestFullscreen()
-      return true
-    }
-  } catch {
-    // Safari/iOS 或内嵌环境拒绝原生全屏时，自动保持视口满屏沉浸模式
-  }
-  return false
+  // 优先对游戏主容器请求原生全屏（iPadOS Safari 对容器元素兼容更好，且带 navigationUI: hide）
+  const containerOk = await tryElementFullscreen(pvzPageRef.value)
+  if (containerOk) return true
+  return tryElementFullscreen(document.documentElement)
 }
 
 function exitNativeFullscreen() {
@@ -1036,27 +1170,54 @@ function exitNativeFullscreen() {
 
 async function enterFullscreenMode() {
   isFullscreen.value = true
-  lockBodyScroll(true)
-  scheduleFullscreenStageFit()
-  const ok = await requestNativeFullscreen()
-  if (ok && isFullscreen.value) {
-    if (getNativeFullscreenElement()) {
-      enteredNativeFullscreen = true
+  lockPageScroll(true)
+  scheduleBattleStageFit()
+  const requested = await requestNativeFullscreen()
+  if (!isFullscreen.value) return
+
+  const isNativeNow = Boolean(getNativeFullscreenElement())
+  if (isNativeNow) {
+    enteredNativeFullscreen.value = true
+    showBattleHint('已进入全屏模式 · 点右上角「⏸️ 菜单」可暂停或退出全屏', 2600)
+  } else if (!requested) {
+    // iPad 上 Chrome/Edge/微信等 WKWebView 浏览器或 iOS Safari 禁止网页隐藏地址栏
+    const isStandalone =
+      (typeof window !== 'undefined' && window.navigator?.standalone === true) ||
+      (typeof window !== 'undefined' && window.matchMedia?.('(display-mode: fullscreen), (display-mode: standalone)').matches)
+    if (!isStandalone && !shownIpadFullscreenTip) {
+      shownIpadFullscreenTip = true
+      showBattleHint('已开启沉浸满屏！iPad 彻底隐藏地址栏请用 Safari 或「分享 → 添加到主屏幕」打开', 4600)
+    } else {
+      showBattleHint('已进入沉浸满屏 · 点右上角「⏸️ 菜单」可退出全屏', 2400)
     }
-    scheduleFullscreenStageFit()
   }
+  scheduleBattleStageFit()
 }
 
 function exitFullscreenMode() {
-  const shouldExitNative = enteredNativeFullscreen || Boolean(getNativeFullscreenElement())
-  enteredNativeFullscreen = false
+  const shouldExitNative = enteredNativeFullscreen.value || Boolean(getNativeFullscreenElement())
+  enteredNativeFullscreen.value = false
   isFullscreen.value = false
-  stageFitSize.width = 0
-  stageFitSize.height = 0
-  lockBodyScroll(false)
-  disconnectStageResizeObserver()
   if (shouldExitNative) {
     exitNativeFullscreen()
+  }
+  if (viewMode.value === 'battle') {
+    scheduleBattleStageFit()
+  } else {
+    battleViewportHeight.value = 0
+    stageFitSize.width = 0
+    stageFitSize.height = 0
+  }
+}
+
+function exitFullscreenAndResume() {
+  playClick()
+  exitFullscreenMode()
+  if (engine && engine.status === 'paused') {
+    engine.status = 'playing'
+    lastTs = 0
+    pvzAudio.setPaused(false)
+    syncBattleState(true)
   }
 }
 
@@ -1072,29 +1233,26 @@ function toggleFullscreen() {
 function handleFullscreenChange() {
   const nativeEl = getNativeFullscreenElement()
   if (nativeEl && isFullscreen.value) {
-    enteredNativeFullscreen = true
-    scheduleFullscreenStageFit()
+    enteredNativeFullscreen.value = true
+    scheduleBattleStageFit()
     return
   }
-  if (!nativeEl && enteredNativeFullscreen) {
-    enteredNativeFullscreen = false
+  if (!nativeEl && enteredNativeFullscreen.value) {
+    enteredNativeFullscreen.value = false
     if (isFullscreen.value) {
       isFullscreen.value = false
-      stageFitSize.width = 0
-      stageFitSize.height = 0
-      lockBodyScroll(false)
-      disconnectStageResizeObserver()
+      scheduleBattleStageFit()
     }
     return
   }
-  if (isFullscreen.value) {
-    scheduleFullscreenStageFit()
+  if (viewMode.value === 'battle') {
+    scheduleBattleStageFit()
   }
 }
 
 function handleViewportResize() {
-  if (isFullscreen.value && viewMode.value === 'battle') {
-    updateFullscreenStageSize()
+  if (isPvzUnlocked.value && viewMode.value === 'battle') {
+    updateBattleStageSize()
   }
 }
 
@@ -1123,10 +1281,11 @@ function updateHoverCellFromClient(clientX, clientY) {
 
 function onCanvasPointerMove(e) {
   updateHoverCellFromClient(e.clientX, e.clientY)
-  // 支持按住滑过草坪连收多颗阳光，触屏与鼠标操作更顺滑
+  // 支持按住滑过草坪连收多颗阳光，触屏扩大拾取半径更顺滑
   if (isPointerDownOnCanvas && engine && engine.status === 'playing' && !selectedPlant.value && !shovelMode.value) {
     const pos = clientToCanvasPos(e.clientX, e.clientY)
-    if (pos && engine.collectSunAt(pos.x, pos.y, 54) > 0) {
+    const radius = e.pointerType === 'touch' ? 68 : 54
+    if (pos && engine.collectSunAt(pos.x, pos.y, radius) > 0) {
       syncBattleState(false)
     }
   }
@@ -1139,6 +1298,9 @@ function onCanvasPointerLeave() {
 
 function onCanvasPointerDown(e) {
   if (!engine || engine.status !== 'playing') return
+  if (e.pointerType === 'touch' && e.cancelable) {
+    e.preventDefault()
+  }
   // 右键取消选中
   if (e.button === 2) {
     selectedPlant.value = null
@@ -1152,7 +1314,8 @@ function onCanvasPointerDown(e) {
   if (!pos) return
 
   // 1. 优先收集阳光球
-  const collected = engine.collectSunAt(pos.x, pos.y, 54)
+  const sunRadius = e.pointerType === 'touch' ? 68 : 54
+  const collected = engine.collectSunAt(pos.x, pos.y, sunRadius)
   if (collected > 0) {
     syncBattleState(false)
     return
@@ -1177,11 +1340,11 @@ function onCanvasPointerDown(e) {
       selectedConveyorUid.value = null
       syncBattleState(true)
     } else if (res.reason === 'behind_bowling_line') {
-      showToast('🎳 坚果保龄球请在红色虚线左侧投掷哦！')
+      showBattleHint('🎳 坚果保龄球请在红色虚线左侧投掷哦！')
     } else if (res.reason === 'inactive_row') {
-      showToast('🌱 请把植物种在绿色草坪上哦！')
+      showBattleHint('🌱 请把植物种在绿色草坪上哦！')
     } else if (res.reason === 'occupied') {
-      showToast('🌿 这个格子里已经有植物啦，换个空位试试！')
+      showBattleHint('🌿 这个格子里已经有植物啦，换个空位试试！')
     }
   }
 }
@@ -1224,17 +1387,20 @@ watch(soundEnabled, enabled => {
   pvzAudio.setMuted(!enabled)
 })
 
-watch([isFullscreen, viewMode, stageViewportRef], ([fs, mode, el]) => {
+watch([isPvzUnlocked, viewMode, isFullscreen, stageViewportRef], ([unlocked, mode, , el]) => {
   disconnectStageResizeObserver()
-  if (fs && mode === 'battle' && el) {
-    scheduleFullscreenStageFit()
-    if (typeof ResizeObserver !== 'undefined') {
+  if (unlocked && mode === 'battle') {
+    lockPageScroll(true)
+    scheduleBattleStageFit()
+    if (el && typeof ResizeObserver !== 'undefined') {
       stageResizeObserver = new ResizeObserver(() => {
-        updateFullscreenStageSize()
+        updateBattleStageSize()
       })
       stageResizeObserver.observe(el)
     }
   } else {
+    lockPageScroll(false)
+    battleViewportHeight.value = 0
     stageFitSize.width = 0
     stageFitSize.height = 0
   }
@@ -1263,6 +1429,10 @@ onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
   window.addEventListener('resize', handleViewportResize)
   window.addEventListener('orientationchange', handleViewportResize)
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleViewportResize)
+    window.visualViewport.addEventListener('scroll', handleViewportResize)
+  }
   document.addEventListener('visibilitychange', handleVisibilityChange)
   document.addEventListener('fullscreenchange', handleFullscreenChange)
   document.addEventListener('webkitfullscreenchange', handleFullscreenChange)
@@ -1274,6 +1444,10 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleKeyDown)
   window.removeEventListener('resize', handleViewportResize)
   window.removeEventListener('orientationchange', handleViewportResize)
+  if (window.visualViewport) {
+    window.visualViewport.removeEventListener('resize', handleViewportResize)
+    window.visualViewport.removeEventListener('scroll', handleViewportResize)
+  }
   document.removeEventListener('visibilitychange', handleVisibilityChange)
   document.removeEventListener('fullscreenchange', handleFullscreenChange)
   document.removeEventListener('webkitfullscreenchange', handleFullscreenChange)
@@ -1288,7 +1462,23 @@ onUnmounted(() => {
   padding: 16px 20px 36px;
 }
 
-.pvz-page.fullscreen-stage {
+/* 战斗态单屏锁死不上下滚动（普通模式与全屏模式均适配 iPad 触屏拖拽） */
+.pvz-page.battle-active {
+  max-width: 1320px;
+  padding: 6px 10px 8px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  touch-action: none;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pvz-page.fullscreen-stage,
+.pvz-page:fullscreen,
+.pvz-page:-webkit-full-screen {
   position: fixed;
   inset: 0;
   z-index: 2600;
@@ -1298,20 +1488,34 @@ onUnmounted(() => {
   max-width: none;
   overflow: hidden;
   background: #1a2e05;
-  padding: 8px 12px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
 }
 
+.pvz-page::backdrop {
+  background: #1a2e05;
+}
+
+/* iPadOS Safari 原生全屏时给顶部留出安全距，避开系统左上角取消全屏热区 */
+.pvz-page.fullscreen-stage.native-fullscreen {
+  padding-top: max(18px, env(safe-area-inset-top));
+  padding-left: max(20px, env(safe-area-inset-left));
+  padding-right: max(20px, env(safe-area-inset-right));
+}
+
+.pvz-page.battle-active .pvz-battle-shell,
 .pvz-page.fullscreen-stage .pvz-battle-shell {
   width: 100%;
   height: 100%;
   min-height: 0;
-  gap: 8px;
+  gap: 6px;
+  touch-action: none;
 }
 
+.pvz-page.battle-active :deep(.pvz-topbar),
 .pvz-page.fullscreen-stage :deep(.pvz-topbar) {
   width: 100%;
   flex-shrink: 0;
@@ -1321,6 +1525,7 @@ onUnmounted(() => {
   width: 100%;
 }
 
+.pvz-page.battle-active .battle-stage-viewport,
 .pvz-page.fullscreen-stage .battle-stage-viewport {
   flex: 1;
   min-height: 0;
@@ -1329,8 +1534,10 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   overflow: hidden;
+  touch-action: none;
 }
 
+.pvz-page.battle-active .battle-canvas-stage,
 .pvz-page.fullscreen-stage .battle-canvas-stage {
   width: auto;
   height: 100%;
@@ -2012,6 +2219,25 @@ onUnmounted(() => {
 
 .wave-banner.info {
   background: rgba(21, 128, 61, 0.9);
+}
+
+.stage-toast-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 35;
+  max-width: 92%;
+  padding: 8px 18px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.88);
+  border: 1.5px solid rgba(254, 240, 138, 0.55);
+  color: #fef9c3;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
 .battle-hint-strip {

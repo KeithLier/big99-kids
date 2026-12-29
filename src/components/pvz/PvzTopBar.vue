@@ -134,23 +134,32 @@
         <button
           type="button"
           class="ctrl-btn"
+          :class="{ 'menu-ctrl-btn': isFullscreen }"
           :disabled="status !== 'playing' && status !== 'paused'"
-          title="暂停/继续"
+          :title="isFullscreen ? '暂停 / 退出全屏 / 返回大厅' : '暂停/继续'"
           @click="$emit('toggle-pause')"
         >
-          {{ paused ? '▶️' : '⏸️' }}
+          {{ isFullscreen ? (paused ? '▶️ 继续' : '⏸️ 菜单') : (paused ? '▶️' : '⏸️') }}
         </button>
+        <!-- 全屏模式下隐藏直接单点退出全屏与关闭按钮，统一收入「⏸️ 菜单」防止 iPad 触屏误触 -->
         <button
+          v-if="!isFullscreen"
           type="button"
           class="ctrl-btn fullscreen-btn"
-          :class="{ active: isFullscreen }"
-          :title="isFullscreen ? '退出全屏 (Esc)' : '沉浸全屏草坪'"
-          :aria-label="isFullscreen ? '退出全屏' : '进入全屏'"
+          title="沉浸全屏草坪"
+          aria-label="进入全屏"
           @click="$emit('toggle-fullscreen')"
         >
-          {{ isFullscreen ? '↙ 退出全屏' : '⛶ 全屏' }}
+          ⛶ 全屏
         </button>
-        <button type="button" class="ctrl-btn exit-btn" title="关闭本局并停止音乐" @click="$emit('exit-level')">
+        <button
+          v-if="!isFullscreen"
+          type="button"
+          class="ctrl-btn exit-btn"
+          title="关闭本局并停止音乐"
+          aria-label="关闭本局"
+          @click="$emit('exit-level')"
+        >
           ✕
         </button>
       </div>
@@ -233,7 +242,17 @@ function getCooldownPct(pid) {
 function onCardPointerDown(e, pid, conveyorUid) {
   if (props.status !== 'playing') return
   if (props.mode === 'standard' && !isCardReady(pid)) return
-  emit('start-drag', { plantId: pid, conveyorUid, clientX: e.clientX, clientY: e.clientY })
+  if (e.pointerType === 'touch' && typeof e.preventDefault === 'function') {
+    e.preventDefault()
+  }
+  emit('start-drag', {
+    plantId: pid,
+    conveyorUid,
+    clientX: e.clientX,
+    clientY: e.clientY,
+    pointerId: e.pointerId,
+    pointerType: e.pointerType || 'mouse'
+  })
 }
 </script>
 
@@ -242,14 +261,18 @@ function onCardPointerDown(e, pid, conveyorUid) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 8px 12px;
+  gap: 8px;
+  padding: 6px 10px;
   background: linear-gradient(180deg, #8b5a2b 0%, #6b411e 55%, #543114 100%);
   border: 3px solid #3f220d;
   border-radius: 16px;
   box-shadow: inset 0 2px 4px rgba(255, 224, 178, 0.35), 0 6px 16px rgba(15, 23, 42, 0.25);
   color: #fffbeb;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .sun-bank-box {
@@ -300,12 +323,15 @@ function onCardPointerDown(e, pid, conveyorUid) {
 .conveyor-track {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: 1;
-  min-width: 240px;
+  min-width: 0;
   overflow-x: auto;
+  overflow-y: hidden;
   padding: 2px 4px;
   scrollbar-width: none;
+  touch-action: pan-x;
+  -webkit-overflow-scrolling: touch;
 }
 
 .seed-slots-row::-webkit-scrollbar,
@@ -336,8 +362,8 @@ function onCardPointerDown(e, pid, conveyorUid) {
 
 .seed-packet {
   position: relative;
-  width: 66px;
-  height: 78px;
+  width: 64px;
+  height: 74px;
   border: none;
   border-radius: 10px;
   padding: 0;
@@ -347,6 +373,9 @@ function onCardPointerDown(e, pid, conveyorUid) {
   overflow: hidden;
   transition: transform 0.14s ease, box-shadow 0.14s ease;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
 }
 
 .seed-packet:not(:disabled):hover {
@@ -569,6 +598,12 @@ function onCardPointerDown(e, pid, conveyorUid) {
   white-space: nowrap;
 }
 
+.ctrl-btn.menu-ctrl-btn {
+  background: rgba(15, 23, 42, 0.62);
+  border-color: rgba(254, 240, 138, 0.55);
+  padding: 0 11px;
+}
+
 .ctrl-btn.fullscreen-btn.active {
   background: rgba(22, 163, 74, 0.85);
   border-color: rgba(187, 247, 208, 0.7);
@@ -592,18 +627,70 @@ function onCardPointerDown(e, pid, conveyorUid) {
   background: rgba(220, 38, 38, 0.95);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1180px) {
   .pvz-topbar {
-    padding: 6px 8px;
+    padding: 5px 8px;
     gap: 6px;
   }
+  .sun-bank-box {
+    min-width: 58px;
+    padding: 4px 7px;
+  }
+  .sun-icon-spin {
+    font-size: 18px;
+  }
+  .sun-count-num {
+    font-size: 15px;
+  }
   .seed-packet {
-    width: 58px;
-    height: 70px;
+    width: 54px;
+    height: 64px;
+  }
+  .conveyor-track {
+    min-height: 68px;
   }
   .packet-plant-img {
-    width: 42px;
-    height: 44px;
+    width: 40px;
+    height: 42px;
+  }
+  .packet-name {
+    font-size: 9px;
+    bottom: 14px;
+  }
+  .packet-cost {
+    font-size: 10px;
+  }
+  .shovel-btn {
+    width: 46px;
+    height: 52px;
+  }
+  .wave-progress-box {
+    min-width: 122px;
+    padding: 4px 8px;
+  }
+  .ctrl-btn {
+    height: 34px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 900px) {
+  .pvz-topbar {
+    padding: 5px 6px;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  .seed-packet {
+    width: 50px;
+    height: 60px;
+  }
+  .conveyor-track {
+    min-height: 64px;
+  }
+  .packet-plant-img {
+    width: 36px;
+    height: 38px;
   }
   .wave-progress-box {
     display: none;
