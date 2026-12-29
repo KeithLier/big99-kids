@@ -1,0 +1,65 @@
+{
+  "zombie_tutorial_flag": {
+    "src": "/pvz-assets/flash/zombie_tutorial_flag.png",
+    "parts": {
+      "bucket1": { "x": 2, "y": 17, "w": 90, "h": 93 },
+      "bucket2": { "x": 2, "y": 113, "w": 86, "h": 94 },
+      "bucket3": { "x": 93, "y": 113, "w": 75, "h": 73 },
+      "cone1": { "x": 97, "y": 18, "w": 74, "h": 78 },
+      "cone2": { "x": 176, "y": 6, "w": 75, "h": 73 },
+      "cone3": { "x": 173, "y": 101, "w": 77, "h": 77 },
+      "head": { "x": 337, "y": 96, "w": 76, "h": 64 },
+      "jaw": { "x": 419, "y": 131, "w": 46, "h": 26 },
+      "torso": { "x": 255, "y": 84, "w": 55, "h": 80 },
+      "flagPole": { "x": 315, "y": 6, "w": 17, "h": 184 },
+      "flagCloth": { "x": 337, "y": 6, "w": 117, "h": 85 },
+      "upperArmFront": { "x": 265, "y": 208, "w": 16, "h": 42 },
+      "upperArmBroken": { "x": 286, "y": 199, "w": 19, "h": 53 },
+      "upperArmBack": { "x": 492, "y": 6, "w": 16, "h": 39 },
+      "forearmHand": { "x": 25, "y": 212, "w": 30, "h": 34 },
+      "forearmFront": { "x": 256, "y": 32, "w": 30, "h": 40 },
+      "thigh": { "x": 230, "y": 208, "w": 30, "h": 41 },
+      "shin": { "x": 60, "y": 212, "w": 22, "h": 41 },
+      "shoe": { "x": 419, "y": 162, "w": 51, "h": 25 }
+    }
+  },
+  "zombie_football": {
+    "src": "/pvz-assets/flash/zombie_football.png",
+    "parts": {
+      "head": { "x": 2, "y": 140, "w": 90, "h": 76 },
+      "jaw": { "x": 122, "y": 79, "w": 55, "h": 31 },
+      "helmet": { "x": 122, "y": 126, "w": 114, "h": 118 },
+      "helmetDamaged": { "x": 265, "y": 66, "w": 76, "h": 50 },
+      "shoulderPad": { "x": 2, "y": 49, "w": 115, "h": 87 },
+      "jersey": { "x": 301, "y": 6, "w": 83, "h": 55 },
+      "armGlove": { "x": 145, "y": 6, "w": 34, "h": 68 },
+      "handGlove": { "x": 2, "y": 10, "w": 46, "h": 34 },
+      "legFront": { "x": 183, "y": 6, "w": 24, "h": 50 },
+      "legBack": { "x": 183, "y": 73, "w": 53, "h": 51 },
+      "shoe": { "x": 212, "y": 6, "w": 47, "h": 26 },
+      "ball": { "x": 239, "y": 121, "w": 183, "h": 252 }
+    }
+  },
+  "pea_projectile": {
+    "src": "/pvz-assets/flash/pea_projectile.png",
+    "parts": {
+      "pea": { "x": 2, "y": 2, "w": 33, "h": 30 }
+    }
+  },
+  "splat_pea": {
+    "src": "/pvz-assets/flash/splat_pea.png",
+    "parts": {
+      "drop": { "x": 2, "y": 2, "w": 34, "h": 31 },
+      "burst": { "x": 41, "y": 2, "w": 78, "h": 76 },
+      "splash": { "x": 3, "y": 83, "w": 141, "h": 80 }
+    }
+  },
+  "hanbingsheshou": {
+    "src": "/pvz-assets/flash/hanbingsheshou.png",
+    "parts": {
+      "icePea": { "x": 28, "y": 84, "w": 57, "h": 63 },
+      "iceShard": { "x": 90, "y": 57, "w": 58, "h": 58 },
+      "sunBurst": { "x": 171, "y": 2, "w": 139, "h": 148 }
+    }
+  }
+}

@@ -25,6 +25,16 @@ test('8 大场景与全部原版素材文件完整存在，10 个关卡波次与
     `public/pvz-assets 总体积应小于 5MB，当前 ${(totalAssetBytes / 1048576).toFixed(2)} MB`
   )
 
+  // 防止 .gitignore / .vercelignore 误写无前导斜杠的 pvz/ 导致 src/pvz/ 与 src/components/pvz/ 被忽略
+  for (const ignoreFile of ['.gitignore', '.vercelignore']) {
+    const absIgnore = path.resolve(process.cwd(), ignoreFile)
+    if (fs.existsSync(absIgnore)) {
+      const lines = fs.readFileSync(absIgnore, 'utf8').split(/\r?\n/).map(l => l.trim())
+      assert.equal(lines.includes('pvz/'), false, `${ignoreFile} 不应包含未锚定根目录的 pvz/，请使用 /pvz/`)
+      assert.equal(lines.includes('/pvz/'), true, `${ignoreFile} 应使用 /pvz/ 仅忽略根目录原始素材`)
+    }
+  }
+
   assert.equal(Object.keys(ZOMBIES_CONFIG).length, 12, '应包含 12 类经典与高难僵尸')
   assert.equal(PVZ_LEVELS.length, 10)
   assert.deepEqual(PVZ_LEVELS[0].activeRows, [2])

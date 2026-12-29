@@ -1,15 +1,15 @@
-# 本地大体积原始素材库备份（实际使用已压缩至 public/pvz-assets/）
-pvz/
+# 仅排除仓库根目录下的本地原始大素材备份（加前导 /，绝不误伤 src/pvz/ 与 src/components/pvz/）
+/pvz/
 
-# 非当前前端站点构建所需目录
-front/
-admin/
-backend/
-docs/
-tests/
+# 仅排除仓库根目录下的非当前前端站点目录
+/front/
+/admin/
+/backend/
+/docs/
+/tests/
 
 # 构建产物与依赖缓存
-dist/
+/dist/
 node_modules/
 .git/
 .DS_Store
