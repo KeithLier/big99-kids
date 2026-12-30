@@ -290,7 +290,7 @@
         @toggle-speed="onToggleSpeed"
         @toggle-pause="onTogglePause"
         @toggle-fullscreen="toggleFullscreen"
-        @exit-level="exitBattle"
+        @exit-level="requestExitBattle"
       />
 
       <!-- 战场主画布 -->
@@ -368,11 +368,11 @@
                   type="button"
                   class="m-btn"
                   :disabled="!canAffordPvzRound"
-                  @click="restartCurrentLevel"
+                  @click="requestRestartLevel"
                 >
                   {{ canAffordPvzRound ? `↺ 重新本关 (-${PVZ_LEVEL_TICKET_COST}分)` : '🔒 积分不足重开' }}
                 </button>
-                <button type="button" class="m-btn danger" @click="exitBattle">✕ 关闭返回大厅</button>
+                <button type="button" class="m-btn danger" @click="requestExitBattle">✕ 关闭返回大厅</button>
               </div>
             </div>
           </div>
@@ -451,6 +451,27 @@
                   </button>
                   <button type="button" class="m-btn" @click="exitBattle">🗺️ 返回大厅</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 退出 / 离开 / 重开二次确认弹窗（防止误触关闭、导航或浏览器返回键丢失进度与积分） -->
+          <div
+            v-if="exitConfirm.visible"
+            class="battle-modal-backdrop confirm-backdrop"
+            @click.self="cancelExitConfirm"
+          >
+            <div class="exit-confirm-modal" role="alertdialog" aria-modal="true" :aria-label="exitConfirm.title">
+              <div class="confirm-icon">⚠️</div>
+              <h3>{{ exitConfirm.title }}</h3>
+              <p>{{ exitConfirm.message }}</p>
+              <div class="modal-btns">
+                <button type="button" class="m-btn primary" @click="cancelExitConfirm">
+                  {{ exitConfirm.cancelText }}
+                </button>
+                <button type="button" class="m-btn danger" @click="confirmExitAction">
+                  {{ exitConfirm.confirmText }}
+                </button>
               </div>
             </div>
           </div>
@@ -658,6 +679,24 @@ const battleState = reactive({
   banner: null
 })
 
+const exitConfirm = reactive({
+  visible: false,
+  action: null, // 'lobby' | 'route' | 'restart'
+  title: '',
+  message: '',
+  cancelText: '▶ 继续战斗',
+  confirmText: '✕ 确认退出',
+  wasPlaying: false
+})
+let pendingRouteLeaveResolver = null
+
+const isBattleInProgress = computed(
+  () =>
+    isPvzUnlocked.value &&
+    viewMode.value === 'battle' &&
+    (battleState.status === 'playing' || battleState.status === 'paused')
+)
+
 const initialSunPreview = computed(() => Math.min(350, Math.max(150, computeInitialSunBudget() + 50)))
 
 const battlePageStyle = computed(() => {
@@ -855,7 +894,103 @@ function cleanupDragListeners() {
   isPointerDownOnCanvas = false
 }
 
+function resetExitConfirm(resolveRouteAs = null) {
+  exitConfirm.visible = false
+  exitConfirm.action = null
+  exitConfirm.wasPlaying = false
+  if (pendingRouteLeaveResolver) {
+    const resolver = pendingRouteLeaveResolver
+    pendingRouteLeaveResolver = null
+    if (resolveRouteAs !== null) {
+      resolver(Boolean(resolveRouteAs))
+    }
+  }
+}
+
+function openExitConfirm({ action, title, message, confirmText }) {
+  const wasPlaying = Boolean(engine && engine.status === 'playing')
+  if (wasPlaying) {
+    engine.status = 'paused'
+    cleanupDragListeners()
+    pvzAudio.setPaused(true)
+    syncBattleState(true)
+  }
+  exitConfirm.action = action
+  exitConfirm.title = title
+  exitConfirm.message = message
+  exitConfirm.cancelText = wasPlaying ? '▶ 继续战斗' : '↩ 留在本局'
+  exitConfirm.confirmText = confirmText
+  exitConfirm.wasPlaying = wasPlaying
+  exitConfirm.visible = true
+}
+
+function requestExitBattle() {
+  playClick()
+  if (!isBattleInProgress.value) {
+    exitBattle()
+    return
+  }
+  openExitConfirm({
+    action: 'lobby',
+    title: '确定要退出当前战斗吗？',
+    message: `退出后本局进度不会保存（已消耗的 ${PVZ_LEVEL_TICKET_COST} 积分不退还），确定返回大厅吗？`,
+    confirmText: '✕ 确认退出'
+  })
+}
+
+function requestRestartLevel() {
+  playClick()
+  if (!canAffordPvzRound.value) {
+    showBattleHint(`☀️ 可用积分不足 ${PVZ_LEVEL_TICKET_COST} 分，无法重新开局！`)
+    return
+  }
+  if (!isBattleInProgress.value) {
+    restartCurrentLevel()
+    return
+  }
+  openExitConfirm({
+    action: 'restart',
+    title: '确定要重新开始本关吗？',
+    message: `当前战局进度将被清空，且重新开局需要再消耗 ${PVZ_LEVEL_TICKET_COST} 积分。`,
+    confirmText: '↺ 确认重开'
+  })
+}
+
+function cancelExitConfirm() {
+  playClick()
+  const shouldResume = exitConfirm.wasPlaying
+  resetExitConfirm(false)
+  if (shouldResume && engine && engine.status === 'paused') {
+    engine.status = 'playing'
+    lastTs = 0
+    pvzAudio.setPaused(false)
+    syncBattleState(true)
+  }
+}
+
+function confirmExitAction() {
+  playClick()
+  const action = exitConfirm.action
+  if (action === 'route') {
+    const resolver = pendingRouteLeaveResolver
+    pendingRouteLeaveResolver = null
+    exitConfirm.visible = false
+    exitConfirm.action = null
+    exitConfirm.wasPlaying = false
+    shutdownPvz()
+    if (resolver) resolver(true)
+    return
+  }
+  resetExitConfirm(false)
+  if (action === 'restart') {
+    restartCurrentLevel()
+  } else {
+    exitBattle()
+  }
+}
+
 function shutdownPvz() {
+  resetExitConfirm(true)
   battleSessionId++
   isStartingLevel = false
   stopLoop()
@@ -995,6 +1130,7 @@ function restartCurrentLevel() {
 }
 
 function exitBattle() {
+  resetExitConfirm(false)
   battleSessionId++
   isStartingLevel = false
   stopLoop()
@@ -1467,7 +1603,9 @@ function onCanvasPointerUp() {
 
 function handleKeyDown(e) {
   if (e.key === 'Escape') {
-    if (selectedPlant.value || shovelMode.value) {
+    if (exitConfirm.visible) {
+      cancelExitConfirm()
+    } else if (selectedPlant.value || shovelMode.value) {
       selectedPlant.value = null
       selectedConveyorUid.value = null
       shovelMode.value = false
@@ -1479,6 +1617,12 @@ function handleKeyDown(e) {
       exitFullscreenMode()
     }
   }
+}
+
+function handleBeforeUnload(e) {
+  if (!isBattleInProgress.value) return
+  e.preventDefault()
+  e.returnValue = ''
 }
 
 function handleVisibilityChange() {
@@ -1519,7 +1663,21 @@ watch([isPvzUnlocked, viewMode, isFullscreen, stageViewportRef], ([unlocked, mod
 })
 
 onBeforeRouteLeave(() => {
+  if (isBattleInProgress.value) {
+    // 弹窗已打开时重复按返回键，直接拦截，等待用户确认
+    if (exitConfirm.visible) return false
+    return new Promise(resolve => {
+      pendingRouteLeaveResolver = resolve
+      openExitConfirm({
+        action: 'route',
+        title: '确定要离开当前战斗吗？',
+        message: `离开游戏页面将结束本局战斗（进度不会保存，已消耗的 ${PVZ_LEVEL_TICKET_COST} 积分不退还）。`,
+        confirmText: '✕ 确认离开'
+      })
+    })
+  }
   shutdownPvz()
+  return true
 })
 
 onDeactivated(() => {
@@ -1539,6 +1697,7 @@ onMounted(() => {
     assetLoadPct.value = pct
   })
   window.addEventListener('keydown', handleKeyDown)
+  window.addEventListener('beforeunload', handleBeforeUnload)
   window.addEventListener('resize', handleViewportResize)
   window.addEventListener('orientationchange', handleViewportResize)
   if (window.visualViewport) {
@@ -1554,6 +1713,7 @@ onUnmounted(() => {
   isMounted = false
   shutdownPvz()
   window.removeEventListener('keydown', handleKeyDown)
+  window.removeEventListener('beforeunload', handleBeforeUnload)
   window.removeEventListener('resize', handleViewportResize)
   window.removeEventListener('orientationchange', handleViewportResize)
   if (window.visualViewport) {
@@ -2451,6 +2611,43 @@ onUnmounted(() => {
 .battle-modal-backdrop {
   position: absolute;
   z-index: 40;
+}
+
+.battle-modal-backdrop.confirm-backdrop {
+  z-index: 65;
+  background: rgba(15, 23, 42, 0.78);
+}
+
+.exit-confirm-modal {
+  background: #fffbeb;
+  border: 3px solid #dc2626;
+  border-radius: 22px;
+  padding: 22px 24px;
+  text-align: center;
+  max-width: 420px;
+  width: 100%;
+  color: #451a03;
+  box-shadow: 0 20px 44px rgba(15, 23, 42, 0.42);
+}
+
+.exit-confirm-modal .confirm-icon {
+  font-size: 38px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.exit-confirm-modal h3 {
+  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 900;
+  color: #991b1b;
+}
+
+.exit-confirm-modal p {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: #78350f;
 }
 
 .pause-modal,
